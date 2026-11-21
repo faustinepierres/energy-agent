@@ -103,6 +103,36 @@ these series a few days late. The number 5 is our choice, not a published delay.
 covers $t-26$ to $t-5$, not the same window as the stock columns. Historical rounds use today's FRED file, which may
 contain later revisions.
 
+## Recall check
+
+**Purpose.** Measure directly what the model remembers about these stocks, with no data given.
+
+**Calls.** One call per historical round (the four 2025 rounds and the four post-cutoff 2026 rounds; not the live
+round) to a fourth agent, "recall". Like the other three, it runs in `~/energy-ratings/` with
+`claude -p --agent recall --model claude-opus-5-5 --tools ""`. The message shows the real start and end dates of the
+round's holding period and the 41 real tickers, in alphabetical order. It contains no snapshot and no numbers.
+
+**Answer.** For every ticker: "top" or "bottom" half of the 41 stocks by return over that period, with a confidence
+of 1, 2 or 3. JSON only; every ticker answered exactly once.
+
+**Truth.** Return from the adjusted open on the entry date to the adjusted close on the exit date, the same as the
+allocation rounds. The 41 stocks are ranked by return. The median stock is left out, so exactly 20 are "top" and 20
+"bottom" (40 scored answers per round). Truth is computed only after the recall replies are saved and committed.
+
+**Score.** Accuracy per round and per period (2025 vs post-cutoff 2026), and for confidence-3 answers only. Pure
+guessing gives 50%. Each is tested against 50% with a two-sided binomial test. The 40 answers in a round are not
+independent, since stocks in the same group move together, so the p-values are likely too small; I am not sure by how
+much.
+
+**Control.** The post-cutoff rounds are the control: the model cannot know those outcomes, so their accuracy shows
+what guessing (plus any general rule of thumb) looks like. The July 2026 round starts the day after the cutoff month
+ends.
+
+**Logging and checks.** Same as the allocation rounds: write-once files in
+`data/derived/ratings/<decision_date>_recall/`, and checks that there were no tool calls, that the model was
+`claude-opus-5-5`, that the message received is identical to the one saved, and that every ticker was answered once.
+Real dates and tickers in this message are intended.
+
 ## Stock list
 
 Rule: largest US-listed companies by market cap in each group, trading on or before 2024-07-01.

@@ -36,3 +36,17 @@ and the check reports when the raw texts differ only by that id. The saved files
 **Rule added to AGENTS.md (Working habits).** Before the first real run of a check, test it on real tool output, not
 only on fakes; when a check is changed after it has run on real data, log the change here and keep the original
 saved files.
+
+## 2026-11-21 — Recall truth computed from real prices during a dry run
+
+**What went wrong.** To test `src/07_recall_score.py` I ran it on fake recall answers, but against the real
+`data/raw/prices.csv`. It therefore computed the real top/bottom split for two rounds (2024-12-31 and 2026-06-30)
+before any real recall reply existed. Output seen: the left-out median stock of each round (AMT, IRM) and the
+accuracy of random fake answers; the top/bottom list itself was not printed. No model saw any of it, and the recall
+messages are fixed by plan.md, so the recall calls cannot be affected; but it breaks the order "truth only after the
+replies are committed" in spirit.
+
+**How it was found.** I noticed it reading the dry-run output, before committing, and reported it to the user.
+
+**Rule added to AGENTS.md (Leak prevention).** Dry runs of any outcome or truth script use fake prices, never the
+real outcome data for a round whose replies are not yet committed.

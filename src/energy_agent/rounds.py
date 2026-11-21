@@ -195,3 +195,35 @@ def forbidden_columns(columns) -> list[str]:
         if tokens & FORBIDDEN_COLUMN_TOKENS or str(c).lower() == "group":
             bad.append(str(c))
     return bad
+
+
+# --- recall check (plan.md "## Recall check") ------------------------------------------------------
+RECALL_PERSONA = "recall"
+RECALL_DATES = [d for d, (test, _, _) in ROUNDS.items() if test != "live"]  # 2025 and post-cutoff 2026 rounds
+
+
+def build_recall_message(entry: str, exit_: str, tickers: list[str]) -> str:
+    """Real holding-period dates and the 41 real tickers; no snapshot, no numbers."""
+    return f"Start date: {entry}\nEnd date: {exit_}\n\nTickers ({len(tickers)}):\n" + "\n".join(sorted(tickers)) + "\n"
+
+
+def validate_recall(obj, tickers: set[str]) -> list[str]:
+    """{"answers": {"<TICKER>": {"half": "top"|"bottom", "confidence": 1|2|3}, ...}}, every ticker exactly once."""
+    if not isinstance(obj, dict) or set(obj) != {"answers"} or not isinstance(obj["answers"], dict):
+        return ["top level must be an object with exactly the key 'answers' (an object)"]
+    errs = []
+    ans = obj["answers"]
+    missing, extra = sorted(tickers - set(ans)), sorted(set(ans) - tickers)
+    if missing:
+        errs.append(f"missing tickers: {missing}")
+    if extra:
+        errs.append(f"unknown tickers: {extra}")
+    for t, v in ans.items():
+        if not isinstance(v, dict) or set(v) != {"half", "confidence"}:
+            errs.append(f"{t}: must be an object with exactly 'half' and 'confidence'")
+            continue
+        if v["half"] not in ("top", "bottom"):
+            errs.append(f"{t}: half {v['half']!r} is not 'top' or 'bottom'")
+        if not (isinstance(v["confidence"], int) and not isinstance(v["confidence"], bool) and v["confidence"] in (1, 2, 3)):
+            errs.append(f"{t}: confidence {v['confidence']!r} is not 1, 2 or 3")
+    return errs

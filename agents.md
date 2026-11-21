@@ -14,6 +14,7 @@
 - Every sub-agent runs on claude-opus-5-5. Log the model name it actually used (from its transcript); if it differs, stop and tell me.
 - A sub-agent only sees its persona file and the round message (Round N + anonymised snapshot), plus the context Claude Code adds, which is recorded for every call. Never give it prices, returns or news dated after the decision date.
 - All three sub-agents get exactly the same message in a round. Only their persona text differs.
+- A fourth agent, `recall`, is used only for the recall check (plan.md); it gets its own message and is run only through `src/06_recall.py`.
 - Each sub-agent returns JSON: a split of $100,000 across the stocks and cash, whole dollars summing to exactly 100,000, with a one-line reason per position.
 - Save prompts and outputs to data/derived/ratings/. Never edit a ratings file after it is saved.
 
@@ -23,6 +24,7 @@
 - Ratings for a round are saved before any outcome for that round is computed.
 - Snapshots shown to sub-agents contain only returns and ratios, never price levels.
 - Every data-timing rule (lag, window, calendar) is written in plan.md with its reason and its effect on each round before a script uses it. Label any number chosen without a source as such.
+- Dry runs of any outcome or truth script use fake prices, never the real outcome data for a round whose replies are not yet committed.
 
 ## Working habits
 - Scripts in src/ are numbered in run order (01_, 02_, ...). One script per table or figure in results/.

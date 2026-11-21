@@ -69,12 +69,17 @@ def call(rid: str) -> int:
             print(f"ERROR: run the anonymised live round first; no saved reply for {missing} in {anon}")
             return 1
     message = (folder / "message.txt").read_text()
-    # the clean folder must hold exactly the three persona files, equal to this round's frozen copies
+    # the clean folder must hold exactly the project's agent files (allocation personas + recall), unchanged,
+    # and the allocation personas must equal this round's frozen copies
     found = sorted(str(p.relative_to(CLEAN_DIR)) for p in CLEAN_DIR.rglob("*") if p.is_file())
-    expected = sorted(f".claude/agents/{p}.md" for p in PERSONAS)
+    expected = sorted(f".claude/agents/{f.name}" for f in AGENTS_DIR.glob("*.md"))  # mirror of the project's agents
     if found != expected:
         print(f"ERROR: {CLEAN_DIR} should contain only {expected}, found {found}")
         return 1
+    for f in AGENTS_DIR.glob("*.md"):
+        if (CLEAN_DIR / ".claude" / "agents" / f.name).read_text() != f.read_text():
+            print(f"ERROR: {CLEAN_DIR}/.claude/agents/{f.name} differs from the project's file")
+            return 1
     for p in PERSONAS:
         if (CLEAN_DIR / ".claude" / "agents" / f"{p}.md").read_text() != (folder / "personas" / f"{p}.md").read_text():
             print(f"ERROR: {CLEAN_DIR}/.claude/agents/{p}.md differs from this round's frozen persona copy")
