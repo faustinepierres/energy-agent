@@ -1,0 +1,21 @@
+{
+  "persona": "neutral",
+  "session_id": "22d76684-96a4-42aa-9fcd-c59475184ef2",
+  "cwd": "/Users/faustinepierres/energy-ratings",
+  "command": [
+    "claude",
+    "-p",
+    "--agent",
+    "neutral",
+    "--model",
+    "claude-opus-5-5",
+    "--tools",
+    "",
+    "--session-id",
+    "22d76684-96a4-42aa-9fcd-c59475184ef2",
+    "--output-format",
+    "json"
+  ],
+  "stdin": "message.txt",
+  "started_utc": "2026-11-21T15:17:04+00:00"
+}

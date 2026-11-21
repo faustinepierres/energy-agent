@@ -1,0 +1,18 @@
+{
+  "round_id": "2026-06-30",
+  "arm": "anonymised",
+  "decision_date": "2026-06-30",
+  "round_number": 5,
+  "anonymised": true,
+  "seed": 20260630,
+  "source_snapshot": "/Users/faustinepierres/energy-agent/data/derived/snapshots/2026-06-30.csv",
+  "source_snapshot_sha256": "38207ce035aae94d075a0d3010a03b1d49c0cc42a0e9bab3ea5f19b2495cae0c",
+  "snapshot_shown_sha256": "7ed1701dddea800ad971c50209711de46074e9aa2760789534da81cc60e664e8",
+  "message_sha256": "1b71001f808febb0c703d231b41a83426374a1c1f6f4ebad3a3df7aac6c848a5",
+  "persona_sha256": {
+    "risk-averse": "15c82303b42c104a5d902f2a354d04d91d19e860df7023d2619aa6b8ceee44ea",
+    "neutral": "35d014508c8c54889a20006c0271aa3091368bfb373afee3b012ceb15482d52f",
+    "risk-lover": "470980dea174aad2811581e81e841574487e65ba05f1e707853e423d8be92df6"
+  },
+  "prepared_utc": "2026-11-21T15:16:16+00:00"
+}
