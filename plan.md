@@ -155,6 +155,19 @@ per-period means of the per-round values. Answer-level binomial p-values appear 
 
 **Confidence.** Every 2026 answer was confidence 1, so the confidence-3 comparison exists only for 2025.
 
+**Excluded round: 2026-08-31 (holding 2026-09-01 → 2026-09-30).** Why it is invalid: the recall persona says
+"Return JSON only, with no text before or after it". The validator, committed before any recall call (7314c40),
+accepts a reply that is pure JSON or a single fenced JSON block and nothing else. This reply began with two sentences
+of prose (the model saying it could not know the returns because September 2026 is after its June 2026 cutoff, and
+describing the rule it used), followed by a fenced JSON block with all 41 answers at confidence 1. The validator marked
+it invalid automatically when it was recorded (2026-11-21 14:53 UTC); the replies were committed with that status in
+40c500e. When it was decided: the user chose to exclude it (rather than accept the JSON block) after seeing the reply
+text and its answer counts, but before any truth or score had been computed for any recall round; the first score was
+computed in 54ead5c. Its score was never seen before the decision. Its prose was later used, as a description only,
+to suggest the rules R1–R3. For completeness, its accuracy and rule-check values are computed from the JSON block and
+reported in an appendix of results/recall_accuracy.md and results/recall_rules.md, labelled "excluded", and kept out
+of every headline number and per-period mean.
+
 ## Stock list
 
 Rule: largest US-listed companies by market cap in each group, trading on or before 2024-07-01.

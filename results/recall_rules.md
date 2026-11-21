@@ -50,3 +50,13 @@ Made by `src/08_recall_rules.py`. Rules fixed in plan.md before computing: **R1*
 | R1 | 2026 (after cutoff) | 3 | 22.5% | 21.7% | 79.2% | 14.6% |
 | R2 | 2026 (after cutoff) | 3 | 22.5% | 50.0% | 45.8% | 25.8% |
 | R3 | 2026 (after cutoff) | 3 | 22.5% | 19.2% | 83.3% | 13.1% |
+
+## Appendix: excluded round 2026-08-31 (invalid reply: prose before the JSON block (plan.md, 'Excluded round'))
+
+Excluded from every headline number and per-period mean above. Why: the reply had prose before its JSON block, which the validator (committed before any recall call) rejects; the user decided to exclude it before any recall score had been computed (plan.md, 'Excluded round'). Reported here so the exclusion can be checked. Answers read from the JSON block inside the reply.
+
+| rule | model accuracy | rule accuracy | model–rule agreement | model accuracy where rule is wrong |
+|---|---|---|---|---|
+| R1 | 22/40 = 55.0% | 20/40 = 50.0% | 36/40 = 90.0% | 3/20 = 15.0% |
+| R2 | 22/40 = 55.0% | 19/40 = 47.5% | 5/40 = 12.5% | 19/21 = 90.5% |
+| R3 | 22/40 = 55.0% | 19/40 = 47.5% | 35/40 = 87.5% | 4/21 = 19.0% |

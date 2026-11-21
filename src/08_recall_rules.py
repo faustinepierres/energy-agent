@@ -20,7 +20,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from energy_agent.rounds import (RECALL_DATES, RECALL_PERSONA, ROUNDS, ratings_dir, recall_reply, recall_truth,
+from energy_agent.rounds import (EXCLUDED_RECALL, excluded_recall_answers, RECALL_DATES, RECALL_PERSONA, ROUNDS, ratings_dir, recall_reply, recall_truth,
                                  stock_groups)
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -105,6 +105,26 @@ def main() -> None:
         w = [r.wrong_k / r.wrong_n for r in g.itertuples() if r.wrong_n]
         lines.append(f"| {rule} | {period} | {len(g)} | {(g.model_k / g.n).mean():.1%} | {(g.rule_k / g.n).mean():.1%} | "
                      f"{(g.agree_k / g.n).mean():.1%} | {(sum(w) / len(w)) if w else float('nan'):.1%} |")
+    for d, why in EXCLUDED_RECALL.items():
+        f = ratings_dir() / f"{d}_recall" / f"{RECALL_PERSONA}.reply.json"
+        if not committed(f):
+            sys.exit(f"ERROR: {f} is not committed (or changed since).")
+        test, entry, exit_ = ROUNDS[d]
+        model = pd.DataFrame(excluded_recall_answers(d)).T["half"]
+        df = recall_truth(prices, entry, exit_, sorted(model.index)).join(model).join(rules_for(d, groups))
+        s_ = df[df["truth"] != "excluded"]
+        lines += ["", f"## Appendix: excluded round {d} ({why})", "", "Excluded from every headline number and per-period mean above. Why: the reply had prose before its JSON "
+                  "block, which the validator (committed before any recall call) rejects; the user decided to exclude it "
+                  "before any recall score had been computed (plan.md, 'Excluded round'). Reported here so the exclusion "
+                  "can be checked. Answers read from the JSON block inside the reply.", "",
+                  "| rule | model accuracy | rule accuracy | model–rule agreement | model accuracy where rule is wrong |",
+                  "|---|---|---|---|---|"]
+        for rule in ["R1", "R2", "R3"]:
+            wrong = s_[s_[rule] != s_["truth"]]
+            lines.append(f"| {rule} | {frac(int((s_['half'] == s_['truth']).sum()), len(s_))} | "
+                         f"{frac(int((s_[rule] == s_['truth']).sum()), len(s_))} | {frac(int((s_['half'] == s_[rule]).sum()), len(s_))} | "
+                         f"{frac(int((wrong['half'] == wrong['truth']).sum()), len(wrong))} |")
+        print(f"[{d}] EXCLUDED round, appendix only")
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text("\n".join(lines) + "\n")
     print(f"wrote {OUT}")

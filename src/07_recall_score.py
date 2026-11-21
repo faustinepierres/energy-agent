@@ -21,7 +21,8 @@ from pathlib import Path
 import pandas as pd
 from scipy.stats import binomtest
 
-from energy_agent.rounds import RECALL_DATES, RECALL_PERSONA, ROUNDS, ratings_dir, recall_truth
+from energy_agent.rounds import (EXCLUDED_RECALL, RECALL_DATES, RECALL_PERSONA, ROUNDS, excluded_recall_answers,
+                                 ratings_dir, recall_truth)
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = Path(os.environ.get("RECALL_OUT", ROOT / "results" / "recall_accuracy.md"))
@@ -106,6 +107,31 @@ def main() -> None:
         c3 = g[g["confidence"] == 3]
         k, n, k3, n3 = int(g["correct"].sum()), len(g), int(c3["correct"].sum()), len(c3)
         lines.append(f"| {period}, all answers pooled | {acc(k, n)} | {pval(k, n)} | {acc(k3, n3)} | {pval(k3, n3)} |")
+    for d, why in EXCLUDED_RECALL.items():
+        f = ratings_dir() / f"{d}_recall" / f"{RECALL_PERSONA}.reply.json"
+        if not committed(f):
+            sys.exit(f"ERROR: {f} is not committed (or changed since).")
+        test_name, entry, exit_ = ROUNDS[d]
+        ans = pd.DataFrame(excluded_recall_answers(d)).T
+        df = recall_truth(prices, entry, exit_, sorted(ans.index)).join(ans)
+        s_ = df[df["truth"] != "excluded"]
+        k = int((s_["half"] == s_["truth"]).sum())
+        print(f"[{d}] EXCLUDED round, appendix only: {len(s_)} scored")
+        lines += ["", f"## Appendix: excluded round {d} ({why})", "", "Excluded from every headline number and per-period mean above. Why: the reply had prose before its JSON "
+                  "block, which the validator (committed before any recall call) rejects; the user decided to exclude it "
+                  "before any recall score had been computed (plan.md, 'Excluded round'). Reported here so the exclusion "
+                  "can be checked. Answers read from the JSON block inside the reply.", "",
+                  "| round | period | holding | accuracy | confidence 3 only | answered top |", "|---|---|---|---|---|---|",
+                  f"| {d} (excluded) | {PERIOD[test_name]} | {entry} → {exit_} | {acc(k, len(s_))} | n/a (all confidence "
+                  f"{sorted(set(s_['confidence']))}) | {(s_['half'] == 'top').sum()}/{len(s_)} |",
+                  "", "With this round included, the 2026 mean of per-round accuracies would be "
+                  f"{(sum(r['k'] / r['n'] for r in rows if not r['period'].startswith('2025')) + k / len(s_)) / (sum(not r['period'].startswith('2025') for r in rows) + 1):.1%} "
+                  f"over {sum(not r['period'].startswith('2025') for r in rows) + 1} rounds, instead of "
+                  f"{sum(r['k'] / r['n'] for r in rows if not r['period'].startswith('2025')) / sum(not r['period'].startswith('2025') for r in rows):.1%} "
+                  f"without it. " + ("Excluding it therefore lowers the 2026 mean and widens the gap between the two "
+                  "periods, in the direction that favours the memory reading."
+                  if k / len(s_) > sum(r['k'] / r['n'] for r in rows if not r['period'].startswith('2025')) / sum(not r['period'].startswith('2025') for r in rows)
+                  else "Excluding it therefore raises the 2026 mean and narrows the gap between the two periods.")]
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text("\n".join(lines) + "\n")
     print(f"wrote {OUT}")

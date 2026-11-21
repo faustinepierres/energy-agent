@@ -249,3 +249,17 @@ def recall_reply(decision_date: str) -> dict | None:
         return None
     rec = json.loads(f.read_text())
     return rec if rec["valid"] else None
+
+
+EXCLUDED_RECALL = {"2026-08-31": "invalid reply: prose before the JSON block (plan.md, 'Excluded round')"}
+
+
+def excluded_recall_answers(decision_date: str) -> dict:
+    """Appendix only: the answers inside the fenced JSON block of an excluded (invalid) recall reply."""
+    f = ratings_dir() / f"{decision_date}_recall" / f"{RECALL_PERSONA}.reply.json"
+    rec = json.loads(f.read_text())
+    m = re.search(r"```(?:json)?\s*(\{.*\})\s*```", rec["raw_reply"], flags=re.S)
+    obj = json.loads(m.group(1))
+    errs = validate_recall(obj, set(stock_groups()))
+    assert not errs, f"excluded reply's JSON block is not usable even for the appendix: {errs}"
+    return obj["answers"]

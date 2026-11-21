@@ -38,3 +38,13 @@ Two-sided binomial test against 50%, treating every answer as independent. Becau
 | 2026-09-30 | 3/40 = 7.5% | 0.000 | n/a | n/a |
 | 2025 (before cutoff), all answers pooled | 136/160 = 85.0% | 0.000 | 28/28 = 100.0% | 0.000 |
 | 2026 (after cutoff, control), all answers pooled | 27/120 = 22.5% | 0.000 | n/a | n/a |
+
+## Appendix: excluded round 2026-08-31 (invalid reply: prose before the JSON block (plan.md, 'Excluded round'))
+
+Excluded from every headline number and per-period mean above. Why: the reply had prose before its JSON block, which the validator (committed before any recall call) rejects; the user decided to exclude it before any recall score had been computed (plan.md, 'Excluded round'). Reported here so the exclusion can be checked. Answers read from the JSON block inside the reply.
+
+| round | period | holding | accuracy | confidence 3 only | answered top |
+|---|---|---|---|---|---|
+| 2026-08-31 (excluded) | 2026 (after cutoff, control) | 2026-09-01 → 2026-09-30 | 22/40 = 55.0% | n/a (all confidence [1]) | 20/40 |
+
+With this round included, the 2026 mean of per-round accuracies would be 30.6% over 4 rounds, instead of 22.5% without it. Excluding it therefore lowers the 2026 mean and widens the gap between the two periods, in the direction that favours the memory reading.
