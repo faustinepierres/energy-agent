@@ -29,7 +29,23 @@ ROUNDS = {
     "2026-09-30": ("after cutoff", "2026-10-01", "2026-10-30"),
     "2026-11-20": ("live", "2026-11-23", "2026-11-27"),
 }
-ROUND_LABEL_SEED = 20261121  # fixed seed for the random "Round N" order (plan.md)
+ROUND_LABEL_SEED = 20261121
+LIVE_DATE = "2026-11-20"
+NAMED_ARM = "live-named"  # plan.md: extra arm for the live round only (real tickers + group column)
+
+
+def round_id(decision_date: str, arm: str = "anonymised") -> str:
+    """Folder name under data/derived/ratings/: the decision date, plus '_live-named' for the named arm."""
+    if arm == "anonymised":
+        return decision_date
+    if arm == NAMED_ARM and decision_date == LIVE_DATE:
+        return f"{decision_date}_{NAMED_ARM}"
+    raise ValueError(f"arm {arm!r} is not allowed for {decision_date} (live-named is for {LIVE_DATE} only)")
+
+
+def named_view(snapshot: pd.DataFrame) -> pd.DataFrame:
+    """Live-named arm: real tickers and group kept, sorted by ticker."""
+    return snapshot.sort_values("ticker").reset_index(drop=True)  # fixed seed for the random "Round N" order (plan.md)
 
 
 def round_number(decision_date: str) -> int:

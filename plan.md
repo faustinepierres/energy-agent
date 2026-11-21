@@ -51,7 +51,7 @@ $$\text{total}_{p} = \frac{1}{T}\sum_{t}\left(\sum_{i} \frac{a_{p,i,t}}{100{,}00
 4. I check the results myself against the real prices, not the agent, and record in mistakes.md where the agent went wrong.
 
 All historical and live rounds are anonymised: "Round N" instead of dates, codes A01..A41 (new seeded shuffle per
-round) instead of tickers, and no group column.
+round) instead of tickers, and no group column. The one exception is the extra live-named arm (see "## Rounds").
 
 ## Rounds
 
@@ -77,6 +77,11 @@ Same timing in every round:
 
 "Round N" labels use a seeded random order of 1–9, not time order, so the label does not reveal which round is latest.
 
+**Live-named arm (live round only).** The same 2026-11-20 snapshot is sent a second time with real tickers and the
+group column, still labelled "Round 9" with no date. It runs after all three anonymised live calls are saved, in new
+sessions, and both arms are committed before 2026-11-23 14:30 UTC. Both arms are scored in the same way. Only the
+anonymised live round enters the before/after comparison; the live-named arm is reported separately.
+
 ## Snapshot columns
 
 One row per stock as of the close on $t$. Returns and ratios only, rounded to 4 decimals; no price levels, no group
@@ -93,8 +98,10 @@ column.
 | `spy_ret_21d` | SPY 21-day return (same value in every row) |
 | `oil_ret_21d`, `gas_ret_21d` | 21-day change in WTI (DCOILWTICO) and Henry Hub (DHHNGSP) (same value in every row) |
 
-Commodity values: the last value dated at least 5 trading days before $t$, in every round, because FRED publishes
-with a delay of a few days (for the live round the last available value is 2026-11-17).
+Commodity values: the last value dated at least 5 SPY trading days before $t$, in every round, because FRED publishes
+these series a few days late. The number 5 is our choice, not a published delay. The 21-day commodity change therefore
+covers $t-26$ to $t-5$, not the same window as the stock columns. Historical rounds use today's FRED file, which may
+contain later revisions.
 
 ## Stock list
 

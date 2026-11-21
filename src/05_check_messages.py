@@ -1,10 +1,11 @@
-"""05_check_messages.py <decision_date> — verify a prepared/recorded round before any outcome is computed.
+"""05_check_messages.py <round_id> — verify a prepared/recorded round before any outcome is computed.
 
 Fails (exit 1) unless all of these hold:
   1. Hashes in meta.json still match message.txt, snapshot_shown.csv, the source snapshot and the
      frozen persona copies; re-anonymising the source snapshot with key.json gives snapshot_shown.csv.
   2. Leak checks: snapshot shown verbatim in the message; no group/open/close/price columns; no dates
-     in the message or persona copies; no real tickers or group names in the message.
+     in the message or persona copies; no real tickers or group names in the message. For the
+     live-named arm, real tickers and the group column are allowed; the other checks still apply.
   3. All three reply files exist. For each, re-reading its transcript: the message received is
      identical to message.txt, the transcript has no tool calls, every model is claude-opus-5-5,
      and the reply is a valid $100,000 allocation.
@@ -22,7 +23,7 @@ from pathlib import Path
 import pandas as pd
 
 from energy_agent.checks import print_checks, static_checks
-from energy_agent.rounds import (stock_groups, AGENTS_DIR, PERSONAS, ROOT, anonymise, parse_reply, ratings_dir, sha256,
+from energy_agent.rounds import (NAMED_ARM, named_view, stock_groups, AGENTS_DIR, PERSONAS, ROOT, anonymise, parse_reply, ratings_dir, sha256,
                                  snapshot_text, validate_allocation)
 from energy_agent.rounds import DATE_PATTERNS, find_patterns
 from energy_agent.transcripts import EXPECTED_MODEL, added_context, parse_transcript
@@ -63,8 +64,8 @@ def record_added_context(folder: Path, persona: str, t, persona_text: str, messa
 
 
 
-def main(decision_date: str) -> None:
-    folder = ratings_dir() / decision_date
+def main(rid: str) -> None:
+    folder = ratings_dir() / rid
     meta = json.loads((folder / "meta.json").read_text())
     key = json.loads((folder / "key.json").read_text())["codes"]
     message = (folder / "message.txt").read_text()
@@ -77,8 +78,13 @@ def main(decision_date: str) -> None:
     checks.append(("message.txt hash unchanged", sha256(message) == meta["message_sha256"], ""))
     checks.append(("snapshot_shown.csv hash unchanged", sha256(shown_csv) == meta["snapshot_shown_sha256"], ""))
     checks.append(("source snapshot hash unchanged", src.exists() and sha256(src.read_text()) == meta["source_snapshot_sha256"], str(src)))
-    redo = snapshot_text(anonymise(pd.read_csv(src), key)) if src.exists() else None
-    checks.append(("re-anonymising source with key.json reproduces snapshot_shown.csv", redo == shown_csv, ""))
+    named = meta.get("arm") == NAMED_ARM
+    if src.exists():
+        redo = snapshot_text(named_view(pd.read_csv(src)) if named else anonymise(pd.read_csv(src), key))
+    else:
+        redo = None
+    checks.append((("source snapshot sorted by ticker" if named else "re-anonymising source with key.json")
+                   + " reproduces snapshot_shown.csv", redo == shown_csv, ""))
     for p, t in personas.items():
         checks.append((f"persona copy {p} hash unchanged", sha256(t) == meta["persona_sha256"][p], ""))
         live = (AGENTS_DIR / f"{p}.md").read_text()
@@ -88,7 +94,8 @@ def main(decision_date: str) -> None:
     # 2. leak checks
     groups = stock_groups()
     shown = pd.read_csv(folder / "snapshot_shown.csv")
-    leak, warnings = static_checks(message, shown, shown_csv, personas, sorted(groups), sorted(set(groups.values())))
+    leak, warnings = static_checks(message, shown, shown_csv, personas, sorted(groups), sorted(set(groups.values())),
+                                   named=named)
     checks += leak
 
     # 3. replies, re-read from transcripts
@@ -119,11 +126,12 @@ def main(decision_date: str) -> None:
         checks.append(("added context identical for all three sub-agents", same, ""))
 
     # 4. ratings saved before outcomes
-    outcome_files = list(OUTCOMES_DIR.glob(f"{decision_date}*")) if OUTCOMES_DIR.exists() else []
+    outcome_files = list(OUTCOMES_DIR.glob(f"{rid}*")) if OUTCOMES_DIR.exists() else []
     early = [str(o) for o in outcome_files if reply_mtimes and o.stat().st_mtime < max(reply_mtimes)]
     checks.append(("no outcome file older than the replies", not early, str(early) if early else ""))
 
-    print(f"Checks for round {meta['round_number']} (decision date {decision_date}):")
+    print(f"Checks for round {meta['round_number']} ({rid}, arm {meta.get('arm', 'anonymised')}, "
+          f"decision date {meta['decision_date']}):")
     ok = print_checks(checks, warnings)
     print("ALL PASS" if ok else "FAILED")
     sys.exit(0 if ok else 1)
@@ -131,5 +139,5 @@ def main(decision_date: str) -> None:
 
 if __name__ == "__main__":
     if len(sys.argv) != 2:
-        sys.exit("usage: uv run python src/05_check_messages.py <decision_date>")
+        sys.exit("usage: uv run python src/05_check_messages.py <round_id>   (decision date, or 2026-11-20_live-named)")
     main(sys.argv[1])

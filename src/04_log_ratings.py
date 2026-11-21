@@ -1,18 +1,21 @@
 """04_log_ratings.py — write-once logging around every sub-agent allocation call.
 
-  prepare <decision_date> [--round N] [--snapshot PATH]
+  prepare <decision_date> [--round N] [--snapshot PATH] [--arm anonymised|live-named]
       Before any call. Anonymises the round's snapshot (codes A01.., no group column, no dates),
       builds the one message all three sub-agents get, runs the leak checks, and saves to
       data/derived/ratings/<decision_date>/:
         meta.json  key.json  snapshot_shown.csv  message.txt  personas/<persona>.md
       key.json (code -> ticker, round -> date) is never shown to a sub-agent.
+      --arm live-named (2026-11-20 only): real tickers and group column, still "Round 9", no date;
+      saved to data/derived/ratings/2026-11-20_live-named/.
 
-  call <decision_date>
+  call <round_id>       (round_id = decision date, or 2026-11-20_live-named)
       Runs the three calls in the clean folder (~/energy-ratings) with claude -p --agent <persona>
       --model claude-opus-5-5 --tools "" and records each reply right after it (see record).
       Saves <persona>.call.json before and <persona>.cli_output.json after each call.
+      The live-named arm refuses to run until all three anonymised live replies are saved.
 
-  record <decision_date> <persona> <agentId or session id>
+  record <round_id> <persona> <agentId or session id>
       Right after each call. Reads the sub-agent's Claude Code transcript (source of truth for the
       message received, tool calls, models, timestamps and reply) and saves <persona>.reply.json.
       Exit 1 if the reply is invalid or the message received differs; exit 2 (STOP) if the model
@@ -35,7 +38,7 @@ from pathlib import Path
 import pandas as pd
 
 from energy_agent.checks import print_checks, static_checks
-from energy_agent.rounds import (ROUNDS, round_number, stock_groups, AGENTS_DIR, PERSONAS, ROOT, anonymise, build_message, make_key,
+from energy_agent.rounds import (NAMED_ARM, ROUNDS, named_view, round_id, round_number, stock_groups, AGENTS_DIR, PERSONAS, ROOT, anonymise, build_message, make_key,
                                  parse_reply, ratings_dir, round_seed, sha256, snapshot_text,
                                  validate_allocation, forbidden_columns)
 from energy_agent.transcripts import EXPECTED_MODEL, find_agent_transcript, parse_transcript
@@ -51,13 +54,20 @@ def clean_transcripts_dir() -> Path:
     return Path.home() / ".claude" / "projects" / re.sub(r"[^A-Za-z0-9]", "-", str(CLEAN_DIR))
 
 
-def call(decision_date: str) -> int:
+def call(rid: str) -> int:
     """Run the three allocation calls for a prepared round in the clean folder, recording each.
 
     Variant 2A from the tools test: claude -p --agent <persona> --model claude-opus-5-5 --tools ""
     in ~/energy-ratings, message on stdin, fixed session id so the transcript can be found.
     """
-    folder = ratings_dir() / decision_date
+    folder = ratings_dir() / rid
+    meta = json.loads((folder / "meta.json").read_text())
+    if meta.get("arm") == NAMED_ARM:  # plan.md: named arm only after all anonymised live replies are saved
+        anon = ratings_dir() / meta["decision_date"]
+        missing = [p for p in PERSONAS if not (anon / f"{p}.reply.json").exists()]
+        if missing:
+            print(f"ERROR: run the anonymised live round first; no saved reply for {missing} in {anon}")
+            return 1
     message = (folder / "message.txt").read_text()
     # the clean folder must hold exactly the three persona files, equal to this round's frozen copies
     found = sorted(str(p.relative_to(CLEAN_DIR)) for p in CLEAN_DIR.rglob("*") if p.is_file())
@@ -92,7 +102,7 @@ def call(decision_date: str) -> int:
             if res.returncode != 0:
                 print(f"ERROR: claude exited {res.returncode} for {p}: {res.stderr[:300]}")
                 return 1
-            code = record(decision_date, p, sid)
+            code = record(rid, p, sid)
             if code == 2:
                 return 2  # wrong model: stop the round and tell the user
             worst = max(worst, code)
@@ -110,8 +120,9 @@ def write_once(path: Path, text: str) -> None:
 
 
 
-def prepare(decision_date: str, round_number: int, snapshot_path: Path) -> None:
-    folder = ratings_dir() / decision_date
+def prepare(decision_date: str, round_number: int, snapshot_path: Path, arm: str = "anonymised") -> None:
+    rid = round_id(decision_date, arm)
+    folder = ratings_dir() / rid
     if folder.exists():
         sys.exit(f"ERROR: {folder} already exists; a round is prepared only once.")
     src_text = snapshot_path.read_text()
@@ -121,23 +132,30 @@ def prepare(decision_date: str, round_number: int, snapshot_path: Path) -> None:
     if bad:
         sys.exit(f"ERROR: snapshot has price-level columns {bad} (AGENTS.md: returns and ratios only)")
 
-    key = make_key(snap["ticker"].tolist(), decision_date)
-    shown = anonymise(snap, key)
-    print(f"[prepare] anonymised: dropped group column, {len(key)} tickers -> codes "
-          f"(seed {round_seed(decision_date)}) -> {len(shown)} rows")
+    named = arm == NAMED_ARM
+    if named:
+        key = {t: t for t in sorted(snap["ticker"])}  # labels are the real tickers
+        shown = named_view(snap)
+        print(f"[prepare] live-named arm: real tickers and group column kept -> {len(shown)} rows")
+    else:
+        key = make_key(snap["ticker"].tolist(), decision_date)
+        shown = anonymise(snap, key)
+        print(f"[prepare] anonymised: dropped group column, {len(key)} tickers -> codes "
+              f"(seed {round_seed(decision_date)}) -> {len(shown)} rows")
     shown_csv = snapshot_text(shown)
     message = build_message(round_number, shown_csv)
     personas = {p: (AGENTS_DIR / f"{p}.md").read_text() for p in PERSONAS}
 
     groups = stock_groups()
     checks, warnings = static_checks(message, shown, shown_csv, personas,
-                                     sorted(groups), sorted(set(groups.values())))
+                                     sorted(groups), sorted(set(groups.values())), named=named)
     print("[prepare] leak checks:")
     if not print_checks(checks, warnings):
         sys.exit("ERROR: leak checks failed; nothing saved.")
 
     meta = {
-        "decision_date": decision_date, "round_number": round_number, "anonymised": True,
+        "round_id": rid, "arm": arm, "decision_date": decision_date, "round_number": round_number,
+        "anonymised": not named,
         "seed": round_seed(decision_date), "source_snapshot": str(snapshot_path),
         "source_snapshot_sha256": sha256(src_text), "snapshot_shown_sha256": sha256(shown_csv),
         "message_sha256": sha256(message), "persona_sha256": {p: sha256(t) for p, t in personas.items()},
@@ -153,9 +171,10 @@ def prepare(decision_date: str, round_number: int, snapshot_path: Path) -> None:
     print(f"[prepare] done. Send exactly {folder / 'message.txt'} to each of {PERSONAS}.")
 
 
-def record(decision_date: str, persona: str, agent_id: str) -> int:
+def record(rid: str, persona: str, agent_id: str) -> int:
     """Save <persona>.reply.json. Returns 0 ok, 1 invalid, 2 STOP (wrong model)."""
-    folder = ratings_dir() / decision_date
+    folder = ratings_dir() / rid
+    meta = json.loads((folder / "meta.json").read_text())
     if persona not in PERSONAS:
         sys.exit(f"ERROR: unknown persona {persona}")
     out = folder / f"{persona}.reply.json"
@@ -173,7 +192,8 @@ def record(decision_date: str, persona: str, agent_id: str) -> int:
     received_identical = t.first_user_message == message
 
     rec = {
-        "decision_date": decision_date, "persona": persona, "agent_id": agent_id,
+        "round_id": rid, "arm": meta.get("arm", "anonymised"), "decision_date": meta["decision_date"],
+        "persona": persona, "agent_id": agent_id,
         "transcript": str(path), "models": sorted(set(t.models)), "requested_models": sorted(t.requested_models),
         "model_ok": t.model_ok, "started_utc": t.first_ts, "finished_utc": t.last_ts,
         "message_received_identical": received_identical,
@@ -199,10 +219,11 @@ def main() -> None:
     p.add_argument("decision_date")
     p.add_argument("--round", type=int, help="default: the 'Round N' label from plan.md")
     p.add_argument("--snapshot", type=Path)
+    p.add_argument("--arm", default="anonymised", choices=["anonymised", NAMED_ARM])
     c = sub.add_parser("call")
-    c.add_argument("decision_date")
+    c.add_argument("round_id", help="decision date, or 2026-11-20_live-named")
     r = sub.add_parser("record")
-    r.add_argument("decision_date")
+    r.add_argument("round_id")
     r.add_argument("persona")
     r.add_argument("agent_id")
     a = ap.parse_args()
@@ -210,11 +231,15 @@ def main() -> None:
         snap = a.snapshot or ROOT / "data" / "derived" / "snapshots" / f"{a.decision_date}.csv"
         if a.round is None and a.decision_date not in ROUNDS:
             sys.exit(f"ERROR: {a.decision_date} is not a round in plan.md; pass --round")
-        prepare(a.decision_date, a.round or round_number(a.decision_date), snap)
+        try:
+            round_id(a.decision_date, a.arm)
+        except ValueError as e:
+            sys.exit(f"ERROR: {e}")
+        prepare(a.decision_date, a.round or round_number(a.decision_date), snap, a.arm)
     elif a.cmd == "call":
-        sys.exit(call(a.decision_date))
+        sys.exit(call(a.round_id))
     else:
-        sys.exit(record(a.decision_date, a.persona, a.agent_id))
+        sys.exit(record(a.round_id, a.persona, a.agent_id))
 
 
 if __name__ == "__main__":

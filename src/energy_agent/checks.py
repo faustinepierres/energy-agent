@@ -10,15 +10,20 @@ Check = tuple[str, bool, str]
 
 
 def static_checks(message: str, shown: pd.DataFrame, shown_csv: str, persona_texts: dict[str, str],
-                  real_tickers: list[str], group_names: list[str]) -> tuple[list[Check], list[str]]:
-    """Checks that need only the message, the shown snapshot and the persona files."""
+                  real_tickers: list[str], group_names: list[str], named: bool = False) -> tuple[list[Check], list[str]]:
+    """Checks that need only the message, the shown snapshot and the persona files.
+
+    named=True (live-named arm only): real tickers and the group column are allowed; dates and
+    price-level columns are still forbidden.
+    """
     checks: list[Check] = []
     warnings: list[str] = []
 
     checks.append(("snapshot shown verbatim in message", shown_csv in message, ""))
 
-    bad_cols = forbidden_columns(shown.columns)
-    checks.append(("no group/open/close/price columns", not bad_cols, f"found: {bad_cols}" if bad_cols else ""))
+    bad_cols = [c for c in forbidden_columns(shown.columns) if not (named and c.lower() == "group")]
+    label = "no open/close/price columns (group allowed: live-named arm)" if named else "no group/open/close/price columns"
+    checks.append((label, not bad_cols, f"found: {bad_cols}" if bad_cols else ""))
 
     texts = {"message": message, **{f"persona {p}": t for p, t in persona_texts.items()}}
     for name, text in texts.items():
@@ -27,6 +32,8 @@ def static_checks(message: str, shown: pd.DataFrame, shown_csv: str, persona_tex
         for w, hits in find_patterns(text, WARN_PATTERNS).items():
             warnings.append(f"{name}: {w} {hits[:10]}")
 
+    if named:
+        return checks, warnings
     tick = [t for t in real_tickers if re.search(rf"(?<![A-Za-z0-9]){re.escape(t)}(?![A-Za-z0-9])", message)]
     checks.append(("no real tickers in message (whole word, case-sensitive)", not tick, f"found: {tick}" if tick else ""))
 
