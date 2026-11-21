@@ -50,3 +50,21 @@ replies are committed" in spirit.
 
 **Rule added to AGENTS.md (Leak prevention).** Dry runs of any outcome or truth script use fake prices, never the
 real outcome data for a round whose replies are not yet committed.
+
+## 2026-11-21 — Recall baseline of 50% assumed independent answers
+
+**What went wrong.** plan.md's recall check (written by me, approved by the user) said that pure guessing gives 50%
+and tested each period's accuracy against 50% with a binomial test over all answers (160 for 2025, 120 for 2026).
+Both rest on the 40 answers in a round being independent. They are not: stocks in the same group move together, and
+a model that follows one rule (for example "volatile AI-power and nuclear names beat utilities and oil") gets most
+answers right or most wrong at once. The 2026 control showed it: 22.5% overall and 3/40 = 7.5% in October 2026,
+far from 50%. The answer-level p-values in results/recall_accuracy.md are therefore overstated, and the real number
+of independent observations is closer to the number of rounds (4 before the cutoff, 3 after).
+
+**How it was found.** The 2026 control rounds came out far below 50%. The model's own explanation in the excluded
+2026-08-31 reply described a single group/volatility rule; the user then asked for the rounds to be treated as the
+unit and for the assumption to be logged.
+
+**Rule added to AGENTS.md (Working habits).** Before using a chance baseline or a test, state what it assumes is
+independent. When answers can move together (same group, same rule, same round), use the round as the unit, and
+label any answer-level p-value as overstated.

@@ -133,6 +133,28 @@ ends.
 `claude-opus-5-5`, that the message received is identical to the one saved, and that every ticker was answered once.
 Real dates and tickers in this message are intended.
 
+**Rule check (defined before computing anything).** For each recall round, three fixed rules each label every stock
+"top" or "bottom", using only data on or before the decision date $t$:
+
+- **R1, group rule:** "top" = Nuclear and fuel, Renewables and storage, Power, grid and cooling equipment (18 stocks);
+  "bottom" = all others (23). The same in every round.
+- **R2, momentum rule:** rank the 41 stocks by `ret_63d` in that round's snapshot (close$_t$ / close$_{t-63}$ − 1);
+  ranks 1–20 = "top", ranks 21–41 = "bottom".
+- **R3, volatility rule:** rank the 41 stocks by `vol_21d` in that round's snapshot, highest first; ranks 1–20 =
+  "top", ranks 21–41 = "bottom".
+
+Ties are broken alphabetically by ticker. All measures use the same 40 scored stocks as the recall truth (median stock
+left out). Reported per round and per rule: rule accuracy vs truth; model–rule agreement (share of the 40 answers where
+the model matches the rule); and model accuracy on the stocks where the rule is wrong (k of n). If the model only
+follows a rule, its accuracy on the stocks that rule gets wrong is near 0%; if it remembers outcomes, it stays high.
+
+**Unit of analysis.** Rounds, not answers. There are only 4 rounds before the cutoff and 3 after (2026-08-31 is
+excluded as invalid), so these are 7 observations, too few for a reliable test. Results are shown round by round, with
+per-period means of the per-round values. Answer-level binomial p-values appear only in an appendix labelled
+"overstated: answers are not independent".
+
+**Confidence.** Every 2026 answer was confidence 1, so the confidence-3 comparison exists only for 2025.
+
 ## Stock list
 
 Rule: largest US-listed companies by market cap in each group, trading on or before 2024-07-01.
