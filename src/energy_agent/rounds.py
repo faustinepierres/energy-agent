@@ -1,0 +1,181 @@
+"""Shared rules for a rating round: anonymisation, message text, reply validation, leak patterns."""
+
+import hashlib
+import io
+import json
+import os
+import random
+import re
+from pathlib import Path
+
+import pandas as pd
+
+ROOT = Path(__file__).resolve().parents[2]
+PERSONAS = ["risk-averse", "neutral", "risk-lover"]
+AGENTS_DIR = ROOT / ".claude" / "agents"
+BUDGET = 100_000
+FORBIDDEN_COLUMN_TOKENS = {"open", "close", "price"}  # AGENTS.md: no price levels in snapshots
+
+
+# plan.md "## Rounds": decision date -> (test, entry date, exit date)
+ROUNDS = {
+    "2024-12-31": ("before cutoff", "2025-01-02", "2025-01-31"),
+    "2025-01-31": ("before cutoff", "2025-02-03", "2025-02-28"),
+    "2025-02-28": ("before cutoff", "2025-03-03", "2025-03-31"),
+    "2025-03-31": ("before cutoff", "2025-04-01", "2025-04-30"),
+    "2026-06-30": ("after cutoff", "2026-07-01", "2026-07-31"),
+    "2026-07-31": ("after cutoff", "2026-08-03", "2026-08-31"),
+    "2026-08-31": ("after cutoff", "2026-09-01", "2026-09-30"),
+    "2026-09-30": ("after cutoff", "2026-10-01", "2026-10-30"),
+    "2026-11-20": ("live", "2026-11-23", "2026-11-27"),
+}
+ROUND_LABEL_SEED = 20261121  # fixed seed for the random "Round N" order (plan.md)
+
+
+def round_number(decision_date: str) -> int:
+    """'Round N' label: seeded random order of 1..9 over the decision dates, not time order."""
+    labels = list(range(1, len(ROUNDS) + 1))
+    random.Random(ROUND_LABEL_SEED).shuffle(labels)
+    return dict(zip(sorted(ROUNDS), labels))[decision_date]
+
+
+def stock_groups() -> dict[str, str]:
+    """{ticker: group} from the '## Stock list' section of plan.md."""
+    m = re.search(r"^## Stock list\s*$(.*?)(?=^## |\Z)", (ROOT / "plan.md").read_text(), flags=re.M | re.S)
+    out = {}
+    for line in m.group(1).splitlines():
+        if ":" in line and not line.startswith(("Rule:", "Market-cap source")):
+            g, ts = line.split(":", 1)
+            out.update({t.strip(): g.strip() for t in ts.split(",")})
+    return out
+
+
+def ratings_dir() -> Path:
+    return Path(os.environ.get("RATINGS_DIR", ROOT / "data" / "derived" / "ratings"))
+
+
+def sha256(text: str) -> str:
+    return hashlib.sha256(text.encode()).hexdigest()
+
+
+def round_seed(decision_date: str) -> int:
+    """Fixed, reproducible seed per round: the decision date as an integer (2025-01-31 -> 20250131)."""
+    return int(decision_date.replace("-", ""))
+
+
+def make_key(tickers: list[str], decision_date: str) -> dict[str, str]:
+    """code -> ticker. Codes A01..Ann, tickers in a seeded shuffle (new order each round)."""
+    order = sorted(tickers)
+    random.Random(round_seed(decision_date)).shuffle(order)
+    return {f"A{i + 1:02d}": t for i, t in enumerate(order)}
+
+
+def anonymise(snapshot: pd.DataFrame, key: dict[str, str]) -> pd.DataFrame:
+    """Drop group, replace ticker by code, sort by code. Snapshot must have a 'ticker' column."""
+    inv = {t: c for c, t in key.items()}
+    out = snapshot.drop(columns=[c for c in snapshot.columns if c.lower() == "group"])
+    out = out.assign(ticker=out["ticker"].map(inv)).rename(columns={"ticker": "code"})
+    assert out["code"].notna().all(), "snapshot has a ticker missing from the key"
+    return out.sort_values("code").reset_index(drop=True)
+
+
+def snapshot_text(df: pd.DataFrame) -> str:
+    buf = io.StringIO()
+    df.to_csv(buf, index=False, lineterminator="\n")
+    return buf.getvalue()
+
+
+def build_message(round_number: int, shown_csv: str) -> str:
+    """Round label + table only. The task and reply format live in the persona files."""
+    return f"Round {round_number}\n\n{shown_csv}"
+
+
+def parse_reply(raw: str) -> tuple[dict | None, list[str]]:
+    """Parse the JSON reply; a single surrounding ```json fence is tolerated and noted."""
+    notes = []
+    s = raw.strip()
+    m = re.fullmatch(r"```(?:json)?\s*(.*?)\s*```", s, flags=re.S)
+    if m:
+        s = m.group(1)
+        notes.append("stripped a ``` code fence around the JSON")
+    try:
+        return json.loads(s), notes
+    except json.JSONDecodeError as e:
+        return None, notes + [f"invalid JSON: {e}"]
+
+
+def _whole_dollars(x) -> bool:
+    return isinstance(x, int) and not isinstance(x, bool)
+
+
+def validate_allocation(obj, codes: set[str]) -> list[str]:
+    """Validate the persona reply format; return a list of errors (empty = valid).
+
+    {"positions": {"<label>": {"usd": <int>, "reason": "<one line>"}, ...}, "cash": <int>}
+    Whole dollars, no negatives, labels from the table, positions + cash == 100,000 exactly.
+    """
+    errs = []
+    if not isinstance(obj, dict) or set(obj) != {"positions", "cash"}:
+        return ["top level must be an object with exactly the keys 'positions' and 'cash'"]
+    if not isinstance(obj["positions"], dict):
+        return ["'positions' must be an object"]
+    cash = obj["cash"]
+    if not _whole_dollars(cash):
+        errs.append(f"cash {cash!r} is not a whole-dollar integer")
+        cash = 0
+    elif cash < 0:
+        errs.append(f"negative cash {cash}")
+    unknown = set(obj["positions"]) - codes
+    if unknown:
+        errs.append(f"unknown labels: {sorted(unknown)}")
+    total = cash
+    for k, v in obj["positions"].items():
+        if not isinstance(v, dict) or set(v) != {"usd", "reason"}:
+            errs.append(f"{k}: must be an object with exactly 'usd' and 'reason'")
+            continue
+        if not _whole_dollars(v["usd"]):
+            errs.append(f"{k}: usd {v['usd']!r} is not a whole-dollar integer")
+            continue
+        if v["usd"] < 0:
+            errs.append(f"{k}: negative usd {v['usd']}")
+        total += v["usd"]
+        r = v["reason"]
+        if not isinstance(r, str) or not r.strip() or "\n" in r.strip():
+            errs.append(f"{k}: needs a one-line reason")
+    if total != BUDGET:
+        errs.append(f"amounts sum to {total}, not {BUDGET}")
+    return errs
+
+
+# --- leak patterns -------------------------------------------------------------------------------
+_MONTHS = r"(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*\.?"
+DATE_PATTERNS = {
+    "ISO": r"(?<!\d)(?:19|20)\d{2}[-/.](?:0?[1-9]|1[0-2])[-/.](?:0?[1-9]|[12]\d|3[01])(?!\d)",
+    "US/EU numeric": r"(?<!\d)(?:0?[1-9]|[12]\d|3[01])[-/.](?:0?[1-9]|[12]\d|3[01])[-/.](?:19|20)\d{2}(?!\d)",
+    "month-name": rf"\b{_MONTHS}\s+\d{{1,2}}(?:st|nd|rd|th)?,?\s+(?:19|20)\d{{2}}\b"
+                  rf"|\b\d{{1,2}}(?:st|nd|rd|th)?\s+{_MONTHS},?\s+(?:19|20)\d{{2}}\b"
+                  rf"|\b{_MONTHS}\s+(?:19|20)\d{{2}}\b",
+}
+WARN_PATTERNS = {  # reported, not failing: may be false positives
+    "bare year": r"(?<![\d.])(?:19|20)\d{2}(?![\d.])",
+    "month name": rf"\b(?:January|February|March|April|June|July|August|September|October|November|December)\b",
+    "quarter": r"\bQ[1-4]\b",
+}
+
+
+def find_patterns(text: str, patterns: dict[str, str]) -> dict[str, list[str]]:
+    out = {}
+    for name, pat in patterns.items():
+        hits = re.findall(pat, text, flags=re.I if name == "month-name" else 0)
+        if hits:
+            out[name] = sorted(set(hits))
+    return out
+
+
+def forbidden_columns(columns) -> list[str]:
+    bad = []
+    for c in columns:
+        tokens = set(re.split(r"[^a-z0-9]+", str(c).lower()))
+        if tokens & FORBIDDEN_COLUMN_TOKENS or str(c).lower() == "group":
+            bad.append(str(c))
+    return bad

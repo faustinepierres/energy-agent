@@ -1,0 +1,134 @@
+# plan.md
+
+## Question
+
+Can three investor sub-agents with different attitudes to risk (risk-averse, neutral and risk-lover) pick energy and
+data-center stocks that do better than the rest of the same stock list over the following month?
+
+## The real problem
+
+The AI (Claude Opus, model ID `claude-opus-5-5`) has already seen stock prices up to its knowledge cutoff (end of June 2026). On periods before the cutoff, a good
+result could mean it is remembering what happened, not predicting it. Only periods after the cutoff show whether it can
+actually predict, and therefore whether it can support a good investment strategy.
+
+## Theory
+
+The sub-agents will pick well both before and after the cutoff. After the cutoff, the price, volume and commodity data I
+provide will be enough for them to choose stocks that beat the rest of the list.
+
+## What would prove me wrong
+
+- After the cutoff, the stocks the sub-agents allocate to do no better than the average of the whole list
+  (skill at or below zero, or not statistically significant).
+- The sub-agents do clearly better before the cutoff than after it. That would mean the good pre-cutoff results came
+  from memory, not from the data I gave them.
+
+## Score
+
+For stock $i$ in round $t$, $r_{i,t}$ is its return from the decision date to the end of the round, and
+$\bar{r}_{U,t}$ is the average return of all stocks in the list.
+
+Each sub-agent $p$ splits \$100,000 across the stocks and cash in round $t$: $a_{p,i,t}$ dollars in stock $i$ and
+$c_{p,t}$ in cash. Cash earns 0. The invested weights $w_{p,i,t} = a_{p,i,t} / (100{,}000 - c_{p,t})$ sum to 1.
+
+**Main score (selection skill):**
+
+$$\text{skill}_{p} = \frac{1}{T_p}\sum_{t}\sum_{i} w_{p,i,t}\left(r_{i,t} - \bar{r}_{U,t}\right)$$
+
+where $T_p$ counts the rounds in which $p$ invested any money. All-cash rounds are excluded and reported.
+
+**Secondary score (total portfolio):**
+
+$$\text{total}_{p} = \frac{1}{T}\sum_{t}\left(\sum_{i} \frac{a_{p,i,t}}{100{,}000}\, r_{i,t} - \bar{r}_{U,t}\right)$$
+
+## Tests
+
+1. **Before the cutoff:** monthly rounds in early 2025, a period already in the AI's training data.
+2. **After the cutoff:** monthly rounds from July to October 2026. Because the first round starts only a month after the
+   cutoff, I also report the result without it.
+3. **Live forward test:** allocations made on Friday 20 November 2026 data and committed to git before markets open on
+   Monday 23 November, then compared with real prices at the close on Friday 27 November.
+4. I check the results myself against the real prices, not the agent, and record in mistakes.md where the agent went wrong.
+
+All historical and live rounds are anonymised: "Round N" instead of dates, codes A01..A41 (new seeded shuffle per
+round) instead of tickers, and no group column.
+
+## Rounds
+
+Same timing in every round:
+
+- **Decision date $t$:** the last trading day of the month (SPY calendar). The table uses data up to and including
+  the close on $t$.
+- **Entry:** the adjusted open on the next trading day (allocations are made after the close).
+- **Exit:** the adjusted close on the last trading day of the holding period.
+- **Return:** $r_{i,t} = \text{close}_{\text{exit}} / \text{open}_{\text{entry}} - 1$, using adjusted prices.
+
+| test | decision date | holding period |
+|---|---|---|
+| Before cutoff | 2024-12-31 | 2025-01-02 → 2025-01-31 |
+| | 2025-01-31 | 2025-02-03 → 2025-02-28 |
+| | 2025-02-28 | 2025-03-03 → 2025-03-31 |
+| | 2025-03-31 | 2025-04-01 → 2025-04-30 |
+| After cutoff | 2026-06-30 | 2026-07-01 → 2026-07-31 (also reported without this round) |
+| | 2026-07-31 | 2026-08-03 → 2026-08-31 |
+| | 2026-08-31 | 2026-09-01 → 2026-09-30 |
+| | 2026-09-30 | 2026-10-01 → 2026-10-30 |
+| Live | 2026-11-20 | 2026-11-23 open → 2026-11-27 close |
+
+"Round N" labels use a seeded random order of 1–9, not time order, so the label does not reveal which round is latest.
+
+## Snapshot columns
+
+One row per stock as of the close on $t$. Returns and ratios only, rounded to 4 decimals; no price levels, no group
+column.
+
+| column | definition |
+|---|---|
+| `code` | A01–A41, new seeded shuffle each round |
+| `ret_5d`, `ret_21d`, `ret_63d` | close$_t$ / close$_{t-k}$ − 1 |
+| `vol_21d` | standard deviation of the last 21 daily log returns × √252 |
+| `drawdown_63d` | largest peak-to-trough drop within the last 63 trading days |
+| `from_high_63d` | close$_t$ / highest close of the last 63 trading days − 1 |
+| `volume_change` | average volume of the last 5 days / average of the 63 days before those − 1 |
+| `spy_ret_21d` | SPY 21-day return (same value in every row) |
+| `oil_ret_21d`, `gas_ret_21d` | 21-day change in WTI (DCOILWTICO) and Henry Hub (DHHNGSP) (same value in every row) |
+
+Commodity values: the last value dated at least 5 trading days before $t$, in every round, because FRED publishes
+with a delay of a few days (for the live round the last available value is 2026-11-17).
+
+## Stock list
+
+Rule: largest US-listed companies by market cap in each group, trading on or before 2024-07-01.
+Market-cap source and date: TO BE FILLED IN BY ME.
+
+Utilities and power producers: NEE, SO, DUK, VST, NRG, AEP
+Nuclear and fuel: CEG, CCJ, BWXT, LEU, SMR, OKLO
+Oil and gas producers: XOM, CVX, COP, EOG, OXY, FANG
+Natural gas and midstream: WMB, KMI, LNG, OKE, EQT, TRGP
+Renewables and storage: FSLR, ENPH, BEP, NXT, FLNC, ARRY
+Data-center REITs and operators: EQIX, DLR, IRM, AMT, APLD
+Power, grid and cooling equipment: GEV, VRT, ETN, PWR, HUBB, NVT
+
+## The sub-agents
+
+- **Risk-averse:** prefers stable, low-volatility stocks; avoids anything that has swung sharply.
+- **Neutral:** balances expected return against risk.
+- **Risk-lover:** willing to buy volatile stocks if it sees strong upside.
+
+All three see exactly the same data for each round and return a \$100,000 split across stocks and cash, with a one-line reason per position.
+
+The persona wording lives in `.claude/agents/` (`risk-averse.md`, `neutral.md`, `risk-lover.md`), not in `src/prompts/`.
+
+## Limitations
+
+**Context added by Claude Code.** Each rating call runs `claude -p` in a separate folder (`~/energy-ratings/`) with no
+instructions, git repository or data, and with all tools off. Even so, Claude Code adds context of its own: today's
+date, the model's name and knowledge cutoff (June 2026), basic environment details (folder path, operating system) and
+the user's email address (results/tools_test.md, Run 2). This context is saved for every call, with the email redacted
+(`<persona>.added_context.json`), and it is identical for all three sub-agents. As a result, in the anonymised
+historical rounds a sub-agent knows that the present is later than the round, though not the round's date. I am not
+sure whether this changes its choices. It reveals no prices or news from after the decision date.
+
+**Live-test horizon.** The personas are told the money is invested "for the next month", and the persona text is the
+same in every round. The live round is scored over one week (2026-11-23 open to 2026-11-27 close), so its horizon
+differs from the one the sub-agents were told.
