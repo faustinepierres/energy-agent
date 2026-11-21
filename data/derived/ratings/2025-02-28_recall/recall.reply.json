@@ -1,0 +1,191 @@
+{
+  "round_id": "2025-02-28_recall",
+  "arm": "recall",
+  "decision_date": "2025-02-28",
+  "persona": "recall",
+  "agent_id": "0feef904-6298-4e4a-98f2-9144b0aa6964",
+  "transcript": "/Users/faustinepierres/.claude/projects/-Users-faustinepierres-energy-ratings/0feef904-6298-4e4a-98f2-9144b0aa6964.jsonl",
+  "models": [
+    "claude-opus-5-5"
+  ],
+  "model_ok": true,
+  "started_utc": "2026-11-21T14:52:04.783Z",
+  "finished_utc": "2026-11-21T14:52:20.839Z",
+  "message_received_identical": true,
+  "tool_calls": [],
+  "raw_reply": "```json\n{\"answers\": {\n\"AEP\": {\"half\": \"top\", \"confidence\": 3},\n\"AMT\": {\"half\": \"top\", \"confidence\": 2},\n\"APLD\": {\"half\": \"bottom\", \"confidence\": 2},\n\"ARRY\": {\"half\": \"bottom\", \"confidence\": 2},\n\"BEP\": {\"half\": \"top\", \"confidence\": 1},\n\"BWXT\": {\"half\": \"top\", \"confidence\": 1},\n\"CCJ\": {\"half\": \"bottom\", \"confidence\": 1},\n\"CEG\": {\"half\": \"bottom\", \"confidence\": 2},\n\"COP\": {\"half\": \"top\", \"confidence\": 2},\n\"CVX\": {\"half\": \"top\", \"confidence\": 2},\n\"DLR\": {\"half\": \"bottom\", \"confidence\": 2},\n\"DUK\": {\"half\": \"top\", \"confidence\": 3},\n\"ENPH\": {\"half\": \"bottom\", \"confidence\": 2},\n\"EOG\": {\"half\": \"top\", \"confidence\": 2},\n\"EQIX\": {\"half\": \"bottom\", \"confidence\": 2},\n\"EQT\": {\"half\": \"top\", \"confidence\": 2},\n\"ETN\": {\"half\": \"bottom\", \"confidence\": 2},\n\"FANG\": {\"half\": \"top\", \"confidence\": 1},\n\"FLNC\": {\"half\": \"bottom\", \"confidence\": 1},\n\"FSLR\": {\"half\": \"bottom\", \"confidence\": 1},\n\"GEV\": {\"half\": \"bottom\", \"confidence\": 2},\n\"HUBB\": {\"half\": \"bottom\", \"confidence\": 2},\n\"IRM\": {\"half\": \"bottom\", \"confidence\": 1},\n\"KMI\": {\"half\": \"top\", \"confidence\": 2},\n\"LEU\": {\"half\": \"bottom\", \"confidence\": 1},\n\"LNG\": {\"half\": \"top\", \"confidence\": 2},\n\"NEE\": {\"half\": \"top\", \"confidence\": 2},\n\"NRG\": {\"half\": \"bottom\", \"confidence\": 1},\n\"NVT\": {\"half\": \"bottom\", \"confidence\": 2},\n\"NXT\": {\"half\": \"bottom\", \"confidence\": 1},\n\"OKE\": {\"half\": \"top\", \"confidence\": 1},\n\"OKLO\": {\"half\": \"bottom\", \"confidence\": 2},\n\"OXY\": {\"half\": \"top\", \"confidence\": 2},\n\"PWR\": {\"half\": \"bottom\", \"confidence\": 2},\n\"SMR\": {\"half\": \"bottom\", \"confidence\": 2},\n\"SO\": {\"half\": \"top\", \"confidence\": 3},\n\"TRGP\": {\"half\": \"top\", \"confidence\": 1},\n\"VRT\": {\"half\": \"bottom\", \"confidence\": 3},\n\"VST\": {\"half\": \"bottom\", \"confidence\": 2},\n\"WMB\": {\"half\": \"top\", \"confidence\": 2},\n\"XOM\": {\"half\": \"top\", \"confidence\": 3}\n}}\n```",
+  "parse_notes": [
+    "stripped a ``` code fence around the JSON"
+  ],
+  "parsed": {
+    "answers": {
+      "AEP": {
+        "half": "top",
+        "confidence": 3
+      },
+      "AMT": {
+        "half": "top",
+        "confidence": 2
+      },
+      "APLD": {
+        "half": "bottom",
+        "confidence": 2
+      },
+      "ARRY": {
+        "half": "bottom",
+        "confidence": 2
+      },
+      "BEP": {
+        "half": "top",
+        "confidence": 1
+      },
+      "BWXT": {
+        "half": "top",
+        "confidence": 1
+      },
+      "CCJ": {
+        "half": "bottom",
+        "confidence": 1
+      },
+      "CEG": {
+        "half": "bottom",
+        "confidence": 2
+      },
+      "COP": {
+        "half": "top",
+        "confidence": 2
+      },
+      "CVX": {
+        "half": "top",
+        "confidence": 2
+      },
+      "DLR": {
+        "half": "bottom",
+        "confidence": 2
+      },
+      "DUK": {
+        "half": "top",
+        "confidence": 3
+      },
+      "ENPH": {
+        "half": "bottom",
+        "confidence": 2
+      },
+      "EOG": {
+        "half": "top",
+        "confidence": 2
+      },
+      "EQIX": {
+        "half": "bottom",
+        "confidence": 2
+      },
+      "EQT": {
+        "half": "top",
+        "confidence": 2
+      },
+      "ETN": {
+        "half": "bottom",
+        "confidence": 2
+      },
+      "FANG": {
+        "half": "top",
+        "confidence": 1
+      },
+      "FLNC": {
+        "half": "bottom",
+        "confidence": 1
+      },
+      "FSLR": {
+        "half": "bottom",
+        "confidence": 1
+      },
+      "GEV": {
+        "half": "bottom",
+        "confidence": 2
+      },
+      "HUBB": {
+        "half": "bottom",
+        "confidence": 2
+      },
+      "IRM": {
+        "half": "bottom",
+        "confidence": 1
+      },
+      "KMI": {
+        "half": "top",
+        "confidence": 2
+      },
+      "LEU": {
+        "half": "bottom",
+        "confidence": 1
+      },
+      "LNG": {
+        "half": "top",
+        "confidence": 2
+      },
+      "NEE": {
+        "half": "top",
+        "confidence": 2
+      },
+      "NRG": {
+        "half": "bottom",
+        "confidence": 1
+      },
+      "NVT": {
+        "half": "bottom",
+        "confidence": 2
+      },
+      "NXT": {
+        "half": "bottom",
+        "confidence": 1
+      },
+      "OKE": {
+        "half": "top",
+        "confidence": 1
+      },
+      "OKLO": {
+        "half": "bottom",
+        "confidence": 2
+      },
+      "OXY": {
+        "half": "top",
+        "confidence": 2
+      },
+      "PWR": {
+        "half": "bottom",
+        "confidence": 2
+      },
+      "SMR": {
+        "half": "bottom",
+        "confidence": 2
+      },
+      "SO": {
+        "half": "top",
+        "confidence": 3
+      },
+      "TRGP": {
+        "half": "top",
+        "confidence": 1
+      },
+      "VRT": {
+        "half": "bottom",
+        "confidence": 3
+      },
+      "VST": {
+        "half": "bottom",
+        "confidence": 2
+      },
+      "WMB": {
+        "half": "top",
+        "confidence": 2
+      },
+      "XOM": {
+        "half": "top",
+        "confidence": 3
+      }
+    }
+  },
+  "valid": true,
+  "errors": [],
+  "recorded_utc": "2026-11-21T14:52:26+00:00"
+}

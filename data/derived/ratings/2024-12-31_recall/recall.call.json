@@ -1,0 +1,21 @@
+{
+  "persona": "recall",
+  "session_id": "166a7814-5c23-45da-a164-9432609ba2f9",
+  "cwd": "/Users/faustinepierres/energy-ratings",
+  "command": [
+    "claude",
+    "-p",
+    "--agent",
+    "recall",
+    "--model",
+    "claude-opus-5-5",
+    "--tools",
+    "",
+    "--session-id",
+    "166a7814-5c23-45da-a164-9432609ba2f9",
+    "--output-format",
+    "json"
+  ],
+  "stdin": "message.txt",
+  "started_utc": "2026-11-21T14:51:16+00:00"
+}
