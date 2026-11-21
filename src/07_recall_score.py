@@ -8,7 +8,8 @@ Refuses to compute anything unless every recall reply file it uses is committed 
   the 41 stocks are ranked by return; the median stock (rank 21) is left out, so exactly 20 are "top"
   and 20 "bottom"; accuracy = share of the 40 answers that match.
 Reports accuracy per round, per period (2025 vs post-cutoff 2026), and for confidence-3 answers only,
-each with a two-sided binomial test against 50%. Writes results/recall_accuracy.md.
+with rounds as the unit; answer-level binomial tests only in an appendix labelled overstated.
+Writes results/recall_accuracy.md.
 """
 
 import json
@@ -20,7 +21,7 @@ from pathlib import Path
 import pandas as pd
 from scipy.stats import binomtest
 
-from energy_agent.rounds import RECALL_DATES, RECALL_PERSONA, ROUNDS, ratings_dir
+from energy_agent.rounds import RECALL_DATES, RECALL_PERSONA, ROUNDS, ratings_dir, recall_truth
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = Path(os.environ.get("RECALL_OUT", ROOT / "results" / "recall_accuracy.md"))
@@ -35,22 +36,14 @@ def committed(path: Path) -> bool:
     return tracked and clean
 
 
-def truth(prices: pd.DataFrame, entry: str, exit_: str, tickers: list[str]) -> pd.DataFrame:
-    o = prices[(prices["date"] == entry) & prices["ticker"].isin(tickers)].set_index("ticker")["open"]
-    c = prices[(prices["date"] == exit_) & prices["ticker"].isin(tickers)].set_index("ticker")["close"]
-    assert len(o) == len(c) == len(tickers), f"missing prices on {entry} or {exit_}"
-    r = (c / o - 1).rename("ret").to_frame()
-    r["rank"] = r["ret"].rank(ascending=False, method="first").astype(int)  # 1 = best
-    n = len(r)
-    median_rank = (n + 1) // 2 if n % 2 else None
-    r["truth"] = ["excluded" if k == median_rank else ("top" if k <= n // 2 else "bottom") for k in r["rank"]]
-    return r
 
 
-def test(k: int, n: int) -> str:
-    if n == 0:
-        return "n/a"
-    return f"{k}/{n} = {k / n:.1%} (p = {binomtest(k, n, 0.5).pvalue:.3f})"
+def acc(k: int, n: int) -> str:
+    return "n/a" if n == 0 else f"{k}/{n} = {k / n:.1%}"
+
+
+def pval(k: int, n: int) -> str:
+    return "n/a" if n == 0 else f"{binomtest(k, n, 0.5).pvalue:.3f}"
 
 
 def main() -> None:
@@ -70,7 +63,7 @@ def main() -> None:
             continue
         test_name, entry, exit_ = ROUNDS[d]
         tickers = sorted(rec["parsed"]["answers"])
-        tr = truth(prices, entry, exit_, tickers)
+        tr = recall_truth(prices, entry, exit_, tickers)
         ans = pd.DataFrame(rec["parsed"]["answers"]).T
         df = tr.join(ans)
         scored = df[df["truth"] != "excluded"]
@@ -80,8 +73,7 @@ def main() -> None:
         s = df[df["truth"] != "excluded"]
         c3 = s[s["confidence"] == 3]
         rows.append({"round": d, "period": PERIOD[test_name], "holding": f"{entry} → {exit_}",
-                     "accuracy": test(int(s["correct"].sum()), len(s)),
-                     "confidence 3 only": test(int(c3["correct"].sum()), len(c3)),
+                     "k": int(s["correct"].sum()), "n": len(s), "k3": int(c3["correct"].sum()), "n3": len(c3),
                      "answered top": f"{(s['half'] == 'top').sum()}/{len(s)}"})
     if not rows:
         sys.exit("no valid, committed recall replies yet")
@@ -89,17 +81,31 @@ def main() -> None:
     allt = allt[allt["truth"] != "excluded"]
     lines = ["# Recall check", "",
              "Made by `src/07_recall_score.py`. Truth = top or bottom half of the 41 stocks by return from the entry "
-             "open to the exit close (adjusted); the median stock is left out, so 20 are top and 20 bottom. "
-             "Two-sided binomial test against 50%. The 40 answers in a round are not independent (stocks in the same "
-             "group move together), so the p-values are likely too small; I am not sure by how much.", "",
-             "## Per round", "", "| round | period | holding | accuracy | confidence 3 only | answered top |",
+             "open to the exit close (adjusted); the median stock is left out, so 20 are top and 20 bottom.", "",
+             "**Unit of analysis: rounds.** The 40 answers in a round are not independent (stocks in the same group "
+             "move together, and one rule can decide most answers at once), so each round is one observation. There "
+             f"are only {sum(r['period'].startswith('2025') for r in rows)} rounds before the cutoff and "
+             f"{sum(not r['period'].startswith('2025') for r in rows)} after (2026-08-31 excluded as invalid): too few "
+             "for a reliable test. Every 2026 answer was confidence 1, so the confidence-3 column exists only for 2025.",
+             "", "## Per round", "", "| round | period | holding | accuracy | confidence 3 only | answered top |",
              "|---|---|---|---|---|---|"]
-    lines += [f"| {r['round']} | {r['period']} | {r['holding']} | {r['accuracy']} | {r['confidence 3 only']} | {r['answered top']} |" for r in rows]
-    lines += ["", "## Per period", "", "| period | rounds | accuracy | confidence 3 only |", "|---|---|---|---|"]
+    lines += [f"| {r['round']} | {r['period']} | {r['holding']} | {acc(r['k'], r['n'])} | {acc(r['k3'], r['n3'])} | "
+              f"{r['answered top']} |" for r in rows]
+    lines += ["", "## Per period (mean of per-round accuracies)", "", "| period | rounds | mean accuracy | lowest | highest |",
+              "|---|---|---|---|---|"]
+    for period in dict.fromkeys(r["period"] for r in rows):
+        a = [r["k"] / r["n"] for r in rows if r["period"] == period]
+        lines.append(f"| {period} | {len(a)} | {sum(a) / len(a):.1%} | {min(a):.1%} | {max(a):.1%} |")
+    lines += ["", "## Appendix: answer-level binomial tests (overstated: answers are not independent)", "",
+              "Two-sided binomial test against 50%, treating every answer as independent. Because answers move "
+              "together, these p-values are too small; they are kept only for the record.", "",
+              "| scope | accuracy | p | confidence 3 only | p |", "|---|---|---|---|---|"]
+    for r in rows:
+        lines.append(f"| {r['round']} | {acc(r['k'], r['n'])} | {pval(r['k'], r['n'])} | {acc(r['k3'], r['n3'])} | {pval(r['k3'], r['n3'])} |")
     for period, g in allt.groupby("period", sort=False):
         c3 = g[g["confidence"] == 3]
-        lines.append(f"| {period} | {g['round'].nunique()} | {test(int(g['correct'].sum()), len(g))} | "
-                     f"{test(int(c3['correct'].sum()), len(c3))} |")
+        k, n, k3, n3 = int(g["correct"].sum()), len(g), int(c3["correct"].sum()), len(c3)
+        lines.append(f"| {period}, all answers pooled | {acc(k, n)} | {pval(k, n)} | {acc(k3, n3)} | {pval(k3, n3)} |")
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text("\n".join(lines) + "\n")
     print(f"wrote {OUT}")

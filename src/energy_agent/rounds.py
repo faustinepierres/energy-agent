@@ -227,3 +227,25 @@ def validate_recall(obj, tickers: set[str]) -> list[str]:
         if not (isinstance(v["confidence"], int) and not isinstance(v["confidence"], bool) and v["confidence"] in (1, 2, 3)):
             errs.append(f"{t}: confidence {v['confidence']!r} is not 1, 2 or 3")
     return errs
+
+
+def recall_truth(prices: pd.DataFrame, entry: str, exit_: str, tickers: list[str]) -> pd.DataFrame:
+    """Return entry open -> exit close (adjusted); rank 1 = best; median stock 'excluded', 20 top, 20 bottom."""
+    o = prices[(prices["date"] == entry) & prices["ticker"].isin(tickers)].set_index("ticker")["open"]
+    c = prices[(prices["date"] == exit_) & prices["ticker"].isin(tickers)].set_index("ticker")["close"]
+    assert len(o) == len(c) == len(tickers), f"missing prices on {entry} or {exit_}"
+    r = (c / o - 1).rename("ret").to_frame()
+    r["rank"] = r["ret"].rank(ascending=False, method="first").astype(int)
+    n = len(r)
+    median_rank = (n + 1) // 2 if n % 2 else None
+    r["truth"] = ["excluded" if k == median_rank else ("top" if k <= n // 2 else "bottom") for k in r["rank"]]
+    return r
+
+
+def recall_reply(decision_date: str) -> dict | None:
+    """The committed recall reply for a round, or None if missing/invalid."""
+    f = ratings_dir() / f"{decision_date}_recall" / f"{RECALL_PERSONA}.reply.json"
+    if not f.exists():
+        return None
+    rec = json.loads(f.read_text())
+    return rec if rec["valid"] else None
