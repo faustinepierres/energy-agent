@@ -117,13 +117,18 @@ def main(rid: str) -> None:
         errs = [n for n in notes if n.startswith("invalid")] + (validate_allocation(parsed, set(key)) if parsed is not None else [])
         checks.append((f"{p}: valid allocation summing to 100,000", not errs, "; ".join(errs)))
         checks.append((f"{p}: transcript reply equals saved raw_reply", t.final_reply == rec["raw_reply"], ""))
-        contexts[p] = record_added_context(folder, p, t, personas[p], message, warnings)
+        contexts[p] = (rec["agent_id"], record_added_context(folder, p, t, personas[p], message, warnings))
 
-    # 3b. added context must be the same for all three (only persona text may differ)
+    # 3b. added context must be the same for all three (only persona text may differ).
+    # Each claude -p session puts its own session id in its scratchpad path; that id is replaced by
+    # <SESSION> before comparing (see mistakes.md, 2026-11-21). Nothing else is normalised.
     if len(contexts) == len(PERSONAS):
-        texts = {p: [c["text"] for c in ctx] for p, ctx in contexts.items()}
+        texts = {p: [c["text"].replace(sid, "<SESSION>") for c in ctx] for p, (sid, ctx) in contexts.items()}
         same = all(v == texts[PERSONAS[0]] for v in texts.values())
-        checks.append(("added context identical for all three sub-agents", same, ""))
+        raw_same = all([c["text"] for c in ctx] == [c["text"] for c in contexts[PERSONAS[0]][1]]
+                       for _, ctx in contexts.values())
+        checks.append(("added context identical for all three sub-agents (own session id masked)", same,
+                       "" if raw_same else "differs only by each session's own id" if same else ""))
 
     # 4. ratings saved before outcomes
     outcome_files = list(OUTCOMES_DIR.glob(f"{rid}*")) if OUTCOMES_DIR.exists() else []

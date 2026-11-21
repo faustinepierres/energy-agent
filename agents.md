@@ -29,3 +29,4 @@
 - Query data with code; never paste raw price files into the conversation.
 - Use adjusted prices for returns.
 - When I point out a mistake, add it to mistakes.md: what went wrong, how I found it, and the rule added here.
+- Before the first real run of a check, test it on real tool output, not only on fakes. If a check is changed after it has run on real data, log the change in mistakes.md and keep the original saved files.

@@ -18,3 +18,21 @@ always exactly 5 SPY trading days before t, and a value exists on that date in e
 
 **Rule added to AGENTS.md (Leak prevention).** Every data-timing rule (lag, window, calendar) is written in plan.md
 with its reason and its effect on each round before a script uses it, and an invented number is labelled as such.
+
+## 2026-11-21 — Added-context check compared each session's own id
+
+**What went wrong.** `05_check_messages.py` requires the context Claude Code adds to be identical for all three
+sub-agents. In the real anonymised live round (2026-11-20) it failed. The only difference was the scratchpad path
+in the environment section, which contains each `claude -p` session's own random session id. My dry runs used a fake
+`claude` without that path, and the Run 3 tools test compared only kinds of context, not full text, so the check had
+never seen real `claude -p` context side by side.
+
+**How it was found.** The check failed on the first real round; a line-by-line diff of the three saved
+`added_context.json` files showed the session id as the only difference.
+
+**Fix.** Before comparing, each sub-agent's own session id is replaced by `<SESSION>`; nothing else is normalised,
+and the check reports when the raw texts differ only by that id. The saved files were not changed.
+
+**Rule added to AGENTS.md (Working habits).** Before the first real run of a check, test it on real tool output, not
+only on fakes; when a check is changed after it has run on real data, log the change here and keep the original
+saved files.
