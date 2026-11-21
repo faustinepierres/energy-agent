@@ -41,6 +41,34 @@ where $T_p$ counts the rounds in which $p$ invested any money. All-cash rounds a
 
 $$\text{total}_{p} = \frac{1}{T}\sum_{t}\left(\sum_{i} \frac{a_{p,i,t}}{100{,}000}\, r_{i,t} - \bar{r}_{U,t}\right)$$
 
+**Computation.** For each persona $p$ and round $t$: $r_{i,t}$ = adjusted close on the exit date / adjusted open on
+the entry date − 1. $\bar r_{U,t}$ = the equal-weighted mean of the 41 stocks (SPY is not included). The round's
+selection skill is $\sum_i w_{p,i,t}(r_{i,t} - \bar r_{U,t})$, and its total-portfolio excess is
+$\sum_i \tfrac{a_{p,i,t}}{100{,}000} r_{i,t} - \bar r_{U,t}$. Outcomes are computed only from reply files that are
+committed and unchanged.
+
+**Unit of analysis.** Rounds. Results are reported round by round. Each period's value is the mean over its rounds:
+4 before the cutoff, 4 after, and 3 after when the 2026-06-30 round is dropped. The live round and the live-named arm
+are reported separately and are not part of either period.
+
+**Significance test (fixed before computing).** A within-round permutation test for each persona and period. The
+statistic is the period's mean selection skill. Under the null hypothesis of no selection skill, each round's set of
+invested weights is shuffled at random across that round's 41 stocks, independently in each round: 10,000 shuffles,
+seed 20261121 (a number chosen by us, not from a source). The one-sided p-value is the share of shuffles whose
+statistic is at least the observed one. Shuffling within a round keeps that round's spread of returns and the way its
+stocks move together, so the answer-independence problem from the recall check doesn't arise. It still treats rounds
+as independent of each other, and the three personas are not independent of one another, since they often pick the
+same stocks. With 4 rounds per period the test has little power, and I am not sure a non-significant result means
+much.
+
+**Before vs after.** Reported as the difference in mean skill, with no test. With 4 rounds on each side, any test
+would be unreliable.
+
+**Live prices.** `data/raw/` is never modified. After the close on 2026-11-27, a new script downloads adjusted daily
+prices for 2026-11-23 to 2026-11-27 into a new file, `data/raw/prices_live.csv`. The live round's entry and exit prices
+both come from that one file. A download made later re-adjusts earlier prices for dividends, so mixing two files could
+shift returns slightly. Cash earns 0%.
+
 ## Tests
 
 1. **Before the cutoff:** monthly rounds in early 2025, a period already in the AI's training data.
