@@ -1,0 +1,24 @@
+{
+  "round_id": "2026-11-27_live-named",
+  "arm": "live-named",
+  "decision_date": "2026-11-27",
+  "round_number": 10,
+  "anonymised": false,
+  "seed": 20261127,
+  "source_snapshot": "/Users/faustinepierres/energy-agent/data/derived/snapshots/2026-11-27.csv",
+  "source_snapshot_sha256": "07a7bc92672efc893a58842840f63bf7fc7a3f9a512257461621228ae4e75639",
+  "snapshot_shown_sha256": "07a7bc92672efc893a58842840f63bf7fc7a3f9a512257461621228ae4e75639",
+  "message_sha256": "3bd2e38a6dce9f38d344eddf7151a34c2e60cbb58fda5e341170315b465a6d57",
+  "persona_sha256": {
+    "risk-averse": "15c82303b42c104a5d902f2a354d04d91d19e860df7023d2619aa6b8ceee44ea",
+    "neutral": "35d014508c8c54889a20006c0271aa3091368bfb373afee3b012ceb15482d52f",
+    "risk-lover": "470980dea174aad2811581e81e841574487e65ba05f1e707853e423d8be92df6"
+  },
+  "feedback_from": "2026-11-20_live-named",
+  "messages_sha256": {
+    "risk-averse": "8f02c6c31d4478c712e7a4c87048e2564f3d5bc79c7efac271940cc7675ad58d",
+    "neutral": "4077329a93d58e9fdbf5a342f23f04232e1126953b0efe6ca2f939b84ea495f8",
+    "risk-lover": "bb5a3e710fa8119874511a4b274483554a8d152c11124881e1e7e94317aea9b9"
+  },
+  "prepared_utc": "2026-11-28T17:57:41+00:00"
+}

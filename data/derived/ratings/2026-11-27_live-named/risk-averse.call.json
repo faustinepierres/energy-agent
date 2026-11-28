@@ -1,0 +1,21 @@
+{
+  "persona": "risk-averse",
+  "session_id": "dc45841b-f92e-41e5-8f4e-4896cf17d0ec",
+  "cwd": "/Users/faustinepierres/energy-ratings",
+  "command": [
+    "claude",
+    "-p",
+    "--agent",
+    "risk-averse",
+    "--model",
+    "claude-opus-5-5",
+    "--tools",
+    "",
+    "--session-id",
+    "dc45841b-f92e-41e5-8f4e-4896cf17d0ec",
+    "--output-format",
+    "json"
+  ],
+  "stdin": "message.txt",
+  "started_utc": "2026-11-28T17:57:41+00:00"
+}
