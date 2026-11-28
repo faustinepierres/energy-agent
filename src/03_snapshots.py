@@ -18,10 +18,11 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from energy_agent.rounds import ROUNDS, stock_groups
+from energy_agent.rounds import ROUNDS, SNAPSHOT_SOURCES, stock_groups
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT_DIR = Path(os.environ.get("SNAPSHOTS_DIR", ROOT / "data" / "derived" / "snapshots"))
+RAW_DIR = Path(os.environ.get("SNAPSHOT_RAW_DIR", ROOT / "data" / "raw"))  # Live 2 reads its own files (plan.md)
 BENCHMARK = "SPY"
 COMMODITY_LAG = 5  # trading days
 N_HIST = 63 + 5    # rows needed per stock (volume_change uses 5 + 63 days)
@@ -92,9 +93,16 @@ def main(dates: list[str]) -> None:
     unknown = [d for d in dates if d not in ROUNDS]
     if unknown:
         sys.exit(f"ERROR: not a round in plan.md: {unknown}")
-    prices = pd.read_csv(ROOT / "data" / "raw" / "prices.csv")
-    comm = pd.read_csv(ROOT / "data" / "raw" / "commodities.csv")
-    print(f"read prices.csv {len(prices)} rows, commodities.csv {len(comm)} rows")
+    cache = {}
+
+    def sources(d):
+        names = SNAPSHOT_SOURCES.get(d, ("prices.csv", "commodities.csv"))
+        if names not in cache:
+            p = pd.read_csv(RAW_DIR / names[0])
+            c = pd.read_csv(RAW_DIR / names[1])
+            print(f"read {names[0]} {len(p)} rows, {names[1]} {len(c)} rows")
+            cache[names] = (p, c)
+        return cache[names]
     groups = stock_groups()
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     for d in dates:
@@ -102,6 +110,7 @@ def main(dates: list[str]) -> None:
         if out.exists():
             print(f"\n{out} already exists; skipped (snapshots are write-once)")
             continue
+        prices, comm = sources(d)
         snap = build(d, prices, comm, groups)
         with out.open("x") as f:
             snap.to_csv(f, index=False, lineterminator="\n")

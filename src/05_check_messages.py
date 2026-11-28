@@ -23,7 +23,7 @@ from pathlib import Path
 import pandas as pd
 
 from energy_agent.checks import print_checks, static_checks
-from energy_agent.rounds import (NAMED_ARM, named_view, stock_groups, AGENTS_DIR, PERSONAS, ROOT, anonymise, parse_reply, ratings_dir, sha256,
+from energy_agent.rounds import (build_feedback, build_message_with_feedback, message_for, NAMED_ARM, named_view, stock_groups, AGENTS_DIR, PERSONAS, ROOT, anonymise, parse_reply, ratings_dir, sha256,
                                  snapshot_text, validate_allocation)
 from energy_agent.rounds import DATE_PATTERNS, find_patterns
 from energy_agent.transcripts import EXPECTED_MODEL, added_context, parse_transcript
@@ -98,6 +98,24 @@ def main(rid: str) -> None:
                                    named=named)
     checks += leak
 
+    # 2b. Live 2: each persona's own message = shared message + its own feedback, rebuilt from committed outcomes
+    msgs = {p: message_for(folder, p) for p in PERSONAS}
+    if meta.get("feedback_from"):
+        label_of = {t: c for c, t in key.items()}
+        for p in PERSONAS:
+            m = msgs[p]
+            checks.append((f"{p}: own message hash unchanged", sha256(m) == meta["messages_sha256"][p], ""))
+            try:
+                expected = build_message_with_feedback(meta["round_number"], shown_csv,
+                                                       build_feedback(meta["feedback_from"], p, label_of))
+                checks.append((f"{p}: own message = table + feedback rebuilt from committed {meta['feedback_from']} outcomes",
+                               m == expected, ""))
+            except RuntimeError as e:
+                checks.append((f"{p}: feedback source committed", False, str(e)))
+            pl, pw = static_checks(m, shown, shown_csv, personas, sorted(groups), sorted(set(groups.values())), named=named)
+            checks += [(f"{p} message: {n}", ok, d) for n, ok, d in pl if "persona" not in n]
+            warnings += [f"{p} message: {w}" for w in pw if not w.startswith("persona")]
+
     # 3. replies, re-read from transcripts
     reply_mtimes = []
     contexts = {}
@@ -109,7 +127,7 @@ def main(rid: str) -> None:
         reply_mtimes.append(f.stat().st_mtime)
         rec = json.loads(f.read_text())
         t = parse_transcript(Path(rec["transcript"]))
-        checks.append((f"{p}: message received identical to message.txt", t.first_user_message == message, ""))
+        checks.append((f"{p}: message received identical to its saved message", t.first_user_message == msgs[p], ""))
         checks.append((f"{p}: no tool calls in transcript", not t.tool_uses,
                        str([u["name"] for u in t.tool_uses]) if t.tool_uses else ""))
         checks.append((f"{p}: all models {EXPECTED_MODEL}", t.model_ok, str(sorted(set(t.models)))))
@@ -117,7 +135,7 @@ def main(rid: str) -> None:
         errs = [n for n in notes if n.startswith("invalid")] + (validate_allocation(parsed, set(key)) if parsed is not None else [])
         checks.append((f"{p}: valid allocation summing to 100,000", not errs, "; ".join(errs)))
         checks.append((f"{p}: transcript reply equals saved raw_reply", t.final_reply == rec["raw_reply"], ""))
-        contexts[p] = (rec["agent_id"], record_added_context(folder, p, t, personas[p], message, warnings))
+        contexts[p] = (rec["agent_id"], record_added_context(folder, p, t, personas[p], msgs[p], warnings))
 
     # 3b. added context must be the same for all three (only persona text may differ).
     # Each claude -p session puts its own session id in its scratchpad path; that id is replaced by

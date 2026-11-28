@@ -28,31 +28,38 @@ ROUNDS = {
     "2026-08-31": ("after cutoff", "2026-09-01", "2026-09-30"),
     "2026-09-30": ("after cutoff", "2026-10-01", "2026-10-30"),
     "2026-11-20": ("live", "2026-11-23", "2026-11-27"),
+    "2026-11-27": ("live", "2026-11-30", "2026-12-04"),  # Live 2, with feedback (plan.md)
 }
 ROUND_LABEL_SEED = 20261121
-LIVE_DATE = "2026-11-20"
-NAMED_ARM = "live-named"  # plan.md: extra arm for the live round only (real tickers + group column)
+LIVE_DATE = "2026-11-20"   # Live 1
+LIVE2_DATE = "2026-11-27"  # Live 2 (with feedback)
+LIVE_DATES = (LIVE_DATE, LIVE2_DATE)
+FEEDBACK_FROM = {LIVE2_DATE: LIVE_DATE}  # Live 2 messages carry feedback on the agent's own Live 1 result
+NAMED_ARM = "live-named"  # plan.md: extra arm for the live rounds only (real tickers + group column)
 
 
 def round_id(decision_date: str, arm: str = "anonymised") -> str:
     """Folder name under data/derived/ratings/: the decision date, plus '_live-named' for the named arm."""
     if arm == "anonymised":
         return decision_date
-    if arm == NAMED_ARM and decision_date == LIVE_DATE:
+    if arm == NAMED_ARM and decision_date in LIVE_DATES:
         return f"{decision_date}_{NAMED_ARM}"
-    raise ValueError(f"arm {arm!r} is not allowed for {decision_date} (live-named is for {LIVE_DATE} only)")
+    raise ValueError(f"arm {arm!r} is not allowed for {decision_date} (live-named is for {', '.join(LIVE_DATES)} only)")
 
 
 def named_view(snapshot: pd.DataFrame) -> pd.DataFrame:
     """Live-named arm: real tickers and group kept, sorted by ticker."""
-    return snapshot.sort_values("ticker").reset_index(drop=True)  # fixed seed for the random "Round N" order (plan.md)
+    return snapshot.sort_values("ticker").reset_index(drop=True)
 
 
 def round_number(decision_date: str) -> int:
-    """'Round N' label: seeded random order of 1..9 over the decision dates, not time order."""
-    labels = list(range(1, len(ROUNDS) + 1))
+    """'Round N' label: seeded random order of 1..9 over the nine original rounds; Live 2 is Round 10 (plan.md)."""
+    if decision_date == LIVE2_DATE:
+        return 10
+    original = sorted(d for d in ROUNDS if d != LIVE2_DATE)
+    labels = list(range(1, len(original) + 1))
     random.Random(ROUND_LABEL_SEED).shuffle(labels)
-    return dict(zip(sorted(ROUNDS), labels))[decision_date]
+    return dict(zip(original, labels))[decision_date]
 
 
 def stock_groups() -> dict[str, str]:
@@ -263,3 +270,52 @@ def excluded_recall_answers(decision_date: str) -> dict:
     errs = validate_recall(obj, set(stock_groups()))
     assert not errs, f"excluded reply's JSON block is not usable even for the appendix: {errs}"
     return obj["answers"]
+
+
+# --- Live 2 feedback (plan.md "Live 2 (with feedback)") --------------------------------------------
+def outcomes_dir() -> Path:
+    return Path(os.environ.get("OUTCOMES_DIR", ROOT / "data" / "derived" / "outcomes"))
+
+
+def is_committed(path: Path) -> bool:
+    """True if the file is tracked by the git repo that holds it and unchanged since the last commit."""
+    import subprocess
+    git = ["git", "-C", str(path.parent)]
+    tracked = subprocess.run(git + ["ls-files", "--error-unmatch", path.name], capture_output=True).returncode == 0
+    clean = subprocess.run(git + ["diff", "--quiet", "HEAD", "--", path.name], capture_output=True).returncode == 0
+    return tracked and clean
+
+
+def build_feedback(prev_rid: str, persona: str, label_of: dict[str, str]) -> str:
+    """The sub-agent's own result in the previous live round, labelled as in this round's table, no dates."""
+    f = outcomes_dir() / f"{prev_rid}.csv"
+    if not is_committed(f):
+        raise RuntimeError(f"{f} must be committed before it is used as feedback")
+    o = pd.read_csv(f)
+    usd = o[f"usd_{persona}"]
+    cash = BUDGET - int(usd.sum())
+    port = float((usd / BUDGET * o["ret"]).sum())
+    held = o[usd > 0].assign(label=lambda d: d["ticker"].map(label_of), usd=usd[usd > 0])
+    assert held["label"].notna().all(), "a held stock has no label in this round"
+    held = held.sort_values(["usd", "label"], ascending=[False, True])
+    lines = ["Your previous round (one week, Monday open to Friday close):",
+             f"Your portfolio: {port:+.2%}. Average of all {len(o)} stocks: {o['ret'].mean():+.2%}.",
+             "Your holdings (labels as in this round's table):"]
+    lines += [f"{r.label} ${int(r.usd):,} {r.ret:+.2%}" for r in held.itertuples()]
+    lines.append(f"Cash ${cash:,} 0.00%")
+    return "\n".join(lines) + "\n"
+
+
+def build_message_with_feedback(round_number: int, shown_csv: str, feedback: str) -> str:
+    return f"Round {round_number}\n\n{feedback}\n{shown_csv}"
+
+
+def message_for(folder: Path, persona: str) -> str:
+    """The exact message a persona gets: messages/<persona>.txt in feedback rounds, else the shared message.txt."""
+    own = folder / "messages" / f"{persona}.txt"
+    return own.read_text() if own.exists() else (folder / "message.txt").read_text()
+
+
+# plan.md: data files per round. Snapshot sources (history up to t) and live outcome price files.
+SNAPSHOT_SOURCES = {LIVE2_DATE: ("prices_2026-11-27.csv", "commodities_2026-11-27.csv")}  # others: prices.csv, commodities.csv
+LIVE_PRICE_FILES = {LIVE_DATE: "prices_live.csv", LIVE2_DATE: "prices_live_2026-11-27.csv"}

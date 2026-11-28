@@ -43,6 +43,8 @@ Permutation test: within each round the persona's invested weights are shuffled 
 | neutral | +0.30% | -1.10% |
 | risk-lover | +6.10% | +4.30% |
 
-## Live round and live-named arm (reported separately, not in either period)
+## Live rounds and live-named arms (reported separately, not in either period)
 
-See the per-round table.
+- 2026-11-20: scored, see the per-round table.
+- 2026-11-27: not scored yet: needs data/raw/prices_live_2026-11-27.csv (run src/10_download_live.py 2026-11-27 after its exit-day close).
+- Live 2 (2026-11-27) messages included each persona's own Live 1 feedback (plan.md).

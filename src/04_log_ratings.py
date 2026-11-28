@@ -38,7 +38,7 @@ from pathlib import Path
 import pandas as pd
 
 from energy_agent.checks import print_checks, static_checks
-from energy_agent.rounds import (NAMED_ARM, ROUNDS, named_view, round_id, round_number, stock_groups, AGENTS_DIR, PERSONAS, ROOT, anonymise, build_message, make_key,
+from energy_agent.rounds import (FEEDBACK_FROM, build_feedback, build_message_with_feedback, message_for, NAMED_ARM, ROUNDS, named_view, round_id, round_number, stock_groups, AGENTS_DIR, PERSONAS, ROOT, anonymise, build_message, make_key,
                                  parse_reply, ratings_dir, round_seed, sha256, snapshot_text,
                                  validate_allocation, forbidden_columns)
 from energy_agent.transcripts import EXPECTED_MODEL, find_agent_transcript, parse_transcript
@@ -68,7 +68,6 @@ def call(rid: str) -> int:
         if missing:
             print(f"ERROR: run the anonymised live round first; no saved reply for {missing} in {anon}")
             return 1
-    message = (folder / "message.txt").read_text()
     # the clean folder must hold exactly the project's agent files (allocation personas + recall), unchanged,
     # and the allocation personas must equal this round's frozen copies
     found = sorted(str(p.relative_to(CLEAN_DIR)) for p in CLEAN_DIR.rglob("*") if p.is_file())
@@ -86,14 +85,15 @@ def call(rid: str) -> int:
             return 1
     os.environ["CLAUDE_TRANSCRIPTS_DIR"] = str(clean_transcripts_dir())
     msg_file = CLEAN_DIR / "message.txt"
-    with msg_file.open("x") as f:
-        f.write(message)
     worst = 0
     try:
         for p in PERSONAS:
             if (folder / f"{p}.reply.json").exists():
                 print(f"[call] {p}: reply already recorded; skipped")
                 continue
+            message = message_for(folder, p)  # own feedback block in Live 2; same message otherwise
+            with msg_file.open("x") as f:
+                f.write(message)
             sid = str(uuid.uuid4())
             cmd = [CLAUDE_BIN, "-p", "--agent", p, "--model", EXPECTED_MODEL, "--tools", "",
                    "--session-id", sid, "--output-format", "json"]
@@ -107,6 +107,7 @@ def call(rid: str) -> int:
             if res.returncode != 0:
                 print(f"ERROR: claude exited {res.returncode} for {p}: {res.stderr[:300]}")
                 return 1
+            msg_file.unlink()
             code = record(rid, p, sid)
             if code == 2:
                 return 2  # wrong model: stop the round and tell the user
@@ -150,12 +151,23 @@ def prepare(decision_date: str, round_number: int, snapshot_path: Path, arm: str
     shown_csv = snapshot_text(shown)
     message = build_message(round_number, shown_csv)
     personas = {p: (AGENTS_DIR / f"{p}.md").read_text() for p in PERSONAS}
+    prev = FEEDBACK_FROM.get(decision_date)
+    own = {}
+    if prev:  # Live 2: each persona's own result in the previous live round of the same arm
+        prev_rid = round_id(prev, arm)
+        label_of = {t: c for c, t in key.items()}
+        own = {p: build_message_with_feedback(round_number, shown_csv, build_feedback(prev_rid, p, label_of))
+               for p in PERSONAS}
+        print(f"[prepare] feedback from {prev_rid} added to each persona's own message")
 
     groups = stock_groups()
-    checks, warnings = static_checks(message, shown, shown_csv, personas,
-                                     sorted(groups), sorted(set(groups.values())), named=named)
-    print("[prepare] leak checks:")
-    if not print_checks(checks, warnings):
+    ok = True
+    for label, msg in ([("shared message", message)] + [(f"message for {p}", m) for p, m in own.items()]):
+        checks, warnings = static_checks(msg, shown, shown_csv, personas,
+                                         sorted(groups), sorted(set(groups.values())), named=named)
+        print(f"[prepare] leak checks on the {label}:")
+        ok = print_checks(checks, warnings) and ok
+    if not ok:
         sys.exit("ERROR: leak checks failed; nothing saved.")
 
     meta = {
@@ -164,16 +176,21 @@ def prepare(decision_date: str, round_number: int, snapshot_path: Path, arm: str
         "seed": round_seed(decision_date), "source_snapshot": str(snapshot_path),
         "source_snapshot_sha256": sha256(src_text), "snapshot_shown_sha256": sha256(shown_csv),
         "message_sha256": sha256(message), "persona_sha256": {p: sha256(t) for p, t in personas.items()},
+        "feedback_from": round_id(prev, arm) if prev else None,
+        "messages_sha256": {p: sha256(m) for p, m in own.items()},
         "prepared_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
     }
     write_once(folder / "key.json", json.dumps({"round": round_number, "decision_date": decision_date,
                                                 "codes": key}, indent=2))
     write_once(folder / "snapshot_shown.csv", shown_csv)
     write_once(folder / "message.txt", message)
+    for p, m in own.items():
+        write_once(folder / "messages" / f"{p}.txt", m)
     for p, t in personas.items():
         write_once(folder / "personas" / f"{p}.md", t)
     write_once(folder / "meta.json", json.dumps(meta, indent=2))
-    print(f"[prepare] done. Send exactly {folder / 'message.txt'} to each of {PERSONAS}.")
+    print(f"[prepare] done. Messages: {'messages/<persona>.txt (own feedback)' if own else 'message.txt'} "
+          f"for each of {PERSONAS}.")
 
 
 def record(rid: str, persona: str, agent_id: str) -> int:
@@ -185,7 +202,7 @@ def record(rid: str, persona: str, agent_id: str) -> int:
     out = folder / f"{persona}.reply.json"
     if out.exists():
         sys.exit(f"ERROR: {out} already exists; replies are never re-recorded.")
-    message = (folder / "message.txt").read_text()
+    message = message_for(folder, persona)
     codes = set(json.loads((folder / "key.json").read_text())["codes"])
 
     path = find_agent_transcript(agent_id)

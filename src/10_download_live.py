@@ -1,10 +1,11 @@
-"""10_download_live.py — prices for the live round's holding period (plan.md "Live prices").
+"""10_download_live.py — prices for a live round's holding period (plan.md "Live prices", "Live 2").
 
-Run once, after the 2026-11-27 close has settled:  uv run python src/10_download_live.py
-Downloads adjusted (auto_adjust=True) daily prices for the 41 stocks and SPY, 2026-11-23 to 2026-11-27,
-into the NEW file data/raw/prices_live.csv (same columns as prices.csv). Nothing else in data/raw/ is
-touched. Refuses to run before 2026-11-27 21:30 UTC or if the file already exists; drops anything dated
-after 2026-11-27.
+Run once per live round, after its exit-day close has settled:
+  uv run python src/10_download_live.py 2026-11-20   -> data/raw/prices_live.csv            (Live 1, done)
+  uv run python src/10_download_live.py 2026-11-27   -> data/raw/prices_live_2026-11-27.csv (Live 2)
+Downloads adjusted (auto_adjust=True) daily prices for the 41 stocks and SPY from the entry date to the
+exit date into a NEW file (same columns as prices.csv). Nothing else in data/raw/ is touched. Refuses to
+run before 21:30 UTC on the exit date or if the file already exists; drops anything dated after the exit date.
 """
 
 import sys
@@ -14,15 +15,20 @@ from pathlib import Path
 import pandas as pd
 import yfinance as yf
 
-from energy_agent.rounds import stock_groups
+from energy_agent.rounds import LIVE_DATE, LIVE_PRICE_FILES, ROUNDS, stock_groups
 
 ROOT = Path(__file__).resolve().parent.parent
-OUT = ROOT / "data" / "raw" / "prices_live.csv"
-START, LAST_DAY, END_EXCL = "2026-11-23", "2026-11-27", "2026-11-28"
-SETTLED_AFTER_UTC = datetime(2026, 11, 27, 21, 30, tzinfo=timezone.utc)  # 2026-11-27 is a half day; margin kept
 
 
-def main() -> None:
+def main(decision_date: str) -> None:
+    if decision_date not in LIVE_PRICE_FILES:
+        sys.exit(f"ERROR: {decision_date} is not a live round ({list(LIVE_PRICE_FILES)})")
+    _, START, LAST_DAY = ROUNDS[decision_date]
+    END_EXCL = (pd.Timestamp(LAST_DAY) + pd.Timedelta(days=1)).strftime("%Y-%m-%d")
+    OUT = ROOT / "data" / "raw" / LIVE_PRICE_FILES[decision_date]
+    y, m, d = map(int, LAST_DAY.split("-"))
+    SETTLED_AFTER_UTC = datetime(y, m, d, 21, 30, tzinfo=timezone.utc)  # US close 21:00 UTC in winter; margin kept
+    print(f"live round {decision_date}: {START} -> {LAST_DAY}, output {OUT.name}")
     now = datetime.now(timezone.utc)
     print(f"Run time (UTC): {now:%Y-%m-%d %H:%M:%S}, yfinance {yf.__version__}")
     if now < SETTLED_AFTER_UTC:
@@ -58,4 +64,4 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    main(sys.argv[1] if len(sys.argv) > 1 else LIVE_DATE)

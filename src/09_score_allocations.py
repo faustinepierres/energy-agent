@@ -23,11 +23,12 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from energy_agent.rounds import BUDGET, LIVE_DATE, NAMED_ARM, PERSONAS, ROUNDS, ratings_dir, round_id
+from energy_agent.rounds import (BUDGET, LIVE2_DATE, LIVE_DATES, LIVE_PRICE_FILES, NAMED_ARM, PERSONAS, ROUNDS,
+                                 ratings_dir, round_id)
 
 ROOT = Path(__file__).resolve().parent.parent
 PRICES = Path(os.environ.get("SCORE_PRICES", ROOT / "data" / "raw" / "prices.csv"))
-LIVE_PRICES = Path(os.environ.get("SCORE_LIVE_PRICES", ROOT / "data" / "raw" / "prices_live.csv"))
+LIVE_DIR = Path(os.environ.get("SCORE_LIVE_DIR", ROOT / "data" / "raw"))  # live outcome files (plan.md)
 OUTCOMES_DIR = Path(os.environ.get("OUTCOMES_DIR", ROOT / "data" / "derived" / "outcomes"))
 OUT = Path(os.environ.get("SCORES_OUT", ROOT / "results" / "allocation_scores.md"))
 N_PERM, SEED = 10_000, 20261121  # plan.md; seed chosen by us, not from a source
@@ -42,7 +43,7 @@ def committed(path: Path) -> bool:
 
 
 def round_ids() -> list[str]:
-    return [round_id(d) for d in ROUNDS] + [round_id(LIVE_DATE, NAMED_ARM)]
+    return [round_id(d) for d in ROUNDS] + [round_id(d, NAMED_ARM) for d in LIVE_DATES]
 
 
 def load_round(rid: str, prices: pd.DataFrame | None):
@@ -131,15 +132,16 @@ def pct(x) -> str:
 
 def main() -> None:
     hist = pd.read_csv(PRICES)
-    live = pd.read_csv(LIVE_PRICES) if LIVE_PRICES.exists() else None
-    print(f"prices: {PRICES} ({len(hist)} rows); live prices: {LIVE_PRICES if live is not None else 'not yet downloaded'}")
+    live = {d: (pd.read_csv(LIVE_DIR / n) if (LIVE_DIR / n).exists() else None) for d, n in LIVE_PRICE_FILES.items()}
+    print(f"prices: {PRICES} ({len(hist)} rows); live price files: "
+          + ", ".join(f"{d}: {n if live[d] is not None else 'not yet downloaded'}" for d, n in LIVE_PRICE_FILES.items()))
     done = {}
     for rid in round_ids():
         if not (ratings_dir() / rid / "meta.json").exists():
             print(f"[{rid}] not prepared; skipped")
             continue
-        is_live = rid.startswith(LIVE_DATE)
-        got = load_round(rid, live if is_live else hist)
+        d = json.loads((ratings_dir() / rid / "meta.json").read_text())["decision_date"]
+        got = load_round(rid, live[d] if d in LIVE_DATES else hist)
         if got is None:
             continue
         meta, df, cash = got
@@ -156,7 +158,8 @@ def main() -> None:
              "| round | test | benchmark return | " + " | ".join(f"{p} skill | {p} total" for p in PERSONAS) + " |",
              "|---|---|---|" + "---|---|" * len(PERSONAS)]
     for rid, (meta, df, cash, sc) in done.items():
-        test = ROUNDS[meta["decision_date"]][0] + (" (named arm)" if meta.get("arm") == NAMED_ARM else "")
+        test = ("live 2 (feedback)" if meta["decision_date"] == LIVE2_DATE else ROUNDS[meta["decision_date"]][0]) \
+            + (" (named arm)" if meta.get("arm") == NAMED_ARM else "")
         lines.append(f"| {rid} | {test} | {df['ret'].mean():+.2%} | "
                      + " | ".join(f"{pct(sc[p]['skill'])} | {pct(sc[p]['total'])}" for p in PERSONAS) + " |")
 
@@ -190,10 +193,12 @@ def main() -> None:
         a3 = means.get(("after cutoff without 2026-06-30 (3 rounds)", p))
         lines.append(f"| {p} | {pct(b - a4) if b is not None and a4 is not None else 'n/a'} | "
                      f"{pct(b - a3) if b is not None and a3 is not None else 'n/a'} |")
-    live_rows = [r for r in done if r.startswith(LIVE_DATE)]
-    lines += ["", "## Live round and live-named arm (reported separately, not in either period)", ""]
-    lines += ["See the per-round table." if live_rows else
-              "Not scored yet: needs data/raw/prices_live.csv (run src/10_download_live.py after the 2026-11-27 close)."]
+    lines += ["", "## Live rounds and live-named arms (reported separately, not in either period)", ""]
+    for d, n in LIVE_PRICE_FILES.items():
+        rows = [r for r in done if r.startswith(d)]
+        lines.append(f"- {d}: " + ("scored, see the per-round table." if rows else
+                     f"not scored yet: needs data/raw/{n} (run src/10_download_live.py {d} after its exit-day close)."))
+    lines.append("- Live 2 (2026-11-27) messages included each persona's own Live 1 feedback (plan.md).")
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text("\n".join(lines) + "\n")
     print(f"wrote {OUT}")
