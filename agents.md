@@ -13,7 +13,7 @@
 - ~/energy-ratings/ holds only .claude/agents/<persona>.md (identical to the project's files) and, during a call, the round's message.txt. No CLAUDE.md, AGENTS.md, git repository or data.
 - Every sub-agent runs on claude-opus-5-5. Log the model name it actually used (from its transcript); if it differs, stop and tell me.
 - A sub-agent only sees its persona file and the round message (Round N + anonymised snapshot), plus the context Claude Code adds, which is recorded for every call. Never give it prices, returns or news dated after the decision date.
-- All three sub-agents get exactly the same message in a round. Only their persona text differs.
+- All three sub-agents get exactly the same message in a round. Only their persona text differs. Exception, Live 2 only (plan.md): each message also carries that sub-agent's own feedback block; everything else is identical.
 - A fourth agent, `recall`, is used only for the recall check (plan.md); it gets its own message and is run only through `src/06_recall.py`.
 - Each sub-agent returns JSON: a split of $100,000 across the stocks and cash, whole dollars summing to exactly 100,000, with a one-line reason per position.
 - Save prompts and outputs to data/derived/ratings/. Never edit a ratings file after it is saved.

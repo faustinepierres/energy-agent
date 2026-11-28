@@ -102,6 +102,7 @@ Same timing in every round:
 | | 2026-08-31 | 2026-09-01 → 2026-09-30 |
 | | 2026-09-30 | 2026-10-01 → 2026-10-30 |
 | Live | 2026-11-20 | 2026-11-23 open → 2026-11-27 close |
+| Live 2 (with feedback) | 2026-11-27 | 2026-11-30 open → 2026-12-04 close |
 
 "Round N" labels use a seeded random order of 1–9, not time order, so the label does not reveal which round is latest.
 
@@ -109,6 +110,18 @@ Same timing in every round:
 group column, still labelled "Round 9" with no date. It runs after all three anonymised live calls are saved, in new
 sessions, and both arms are committed before 2026-11-23 14:30 UTC. Both arms are scored in the same way. Only the
 anonymised live round enters the before/after comparison; the live-named arm is reported separately.
+
+**Live 2 (with feedback).** A second live round, added on 2026-11-28 after Live 1 was scored. It is labelled
+"Round 10"; labels 1–9 are unchanged. Data: a new full download from 2024-07-01 to 2026-11-27 into new files,
+`data/raw/prices_2026-11-27.csv` and `data/raw/commodities_2026-11-27.csv`; the Live 2 snapshot uses only these files,
+with the same columns and commodity lag as every other round. Each sub-agent's message adds a feedback block on its
+own Live 1 result, before the table: its portfolio return (cash at 0%), the equal-weighted return of all 41 stocks,
+and each holding's dollar amount and return over Live 1's holding period, labelled as in the Live 2 table, with no
+dates. The anonymised arm gets feedback from the anonymised Live 1, and the live-named arm from the named Live 1. The
+feedback comes from the committed Live 1 outcome files, and every value in it is dated on or before 2026-11-27. The
+live-named arm runs again after the anonymised arm; both are committed before 2026-11-30 14:30 UTC. Outcome prices:
+after the 2026-12-04 close, a new file `data/raw/prices_live_2026-11-27.csv`. Live 2 is reported separately and is not
+part of either period.
 
 ## Snapshot columns
 
@@ -231,4 +244,8 @@ sure whether this changes its choices. It reveals no prices or news from after t
 
 **Live-test horizon.** The personas are told the money is invested "for the next month", and the persona text is the
 same in every round. The live round is scored over one week (2026-11-23 open to 2026-11-27 close), so its horizon
-differs from the one the sub-agents were told.
+differs from the one the sub-agents were told. The same applies to Live 2.
+
+**Live 2 feedback.** Feedback is a new treatment with no control arm, and Live 2 is one week, so a change from Live 1
+to Live 2 cannot be attributed to the feedback. Per-holding feedback may also nudge the sub-agents toward last week's
+winners or away from last week's losers.
