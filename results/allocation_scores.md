@@ -16,6 +16,8 @@ Made by `src/09_score_allocations.py` (plan.md "## Score"). Returns: adjusted op
 | 2026-07-31 | after cutoff | -0.54% | +2.36% | +2.08% | +6.36% | +6.36% | +4.20% | +4.09% |
 | 2026-08-31 | after cutoff | -6.12% | -0.01% | +0.91% | -1.46% | -1.08% | -2.95% | -2.95% |
 | 2026-09-30 | after cutoff | +0.51% | +12.03% | +9.52% | +4.71% | +4.71% | -2.38% | -2.38% |
+| 2026-11-20 | live | +0.17% | +2.43% | +1.75% | +1.97% | +1.86% | +2.01% | +2.01% |
+| 2026-11-20_live-named | live (named arm) | +0.17% | +2.22% | +1.62% | +1.34% | +1.25% | +0.88% | +0.88% |
 
 ## Per period (mean over rounds)
 
@@ -43,4 +45,4 @@ Permutation test: within each round the persona's invested weights are shuffled 
 
 ## Live round and live-named arm (reported separately, not in either period)
 
-Not scored yet: needs data/raw/prices_live.csv (run src/10_download_live.py after the 2026-11-27 close).
+See the per-round table.
