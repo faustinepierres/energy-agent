@@ -2,7 +2,7 @@
 
 Usage: uv run python src/09_score_allocations.py
 
-For every allocation round (8 historical, the live round, the live-named arm) with all three replies
+For every allocation round (8 historical, Live 1 and Live 2, each with its live-named arm) with all three replies
 committed and unchanged, and prices for its entry and exit dates:
   r_i   = adjusted close (exit) / adjusted open (entry) - 1        (41 stocks; SPY not included)
   rbar  = equal-weighted mean of r_i
@@ -10,8 +10,10 @@ committed and unchanged, and prices for its entry and exit dates:
   total = sum_i (a_i / 100,000) r_i - rbar                          (cash earns 0)
 Writes data/derived/outcomes/<round_id>.csv (write-once) and results/allocation_scores.md.
 Significance: within-round permutation test of each period's mean skill (10,000 shuffles, seed 20261121).
-Live prices come only from data/raw/prices_live.csv (10_download_live.py); the live round is skipped until then.
-Env overrides for dry runs: RATINGS_DIR, OUTCOMES_DIR, SCORE_PRICES, SCORE_LIVE_PRICES, SCORES_OUT.
+Live prices come only from the file named for each live date in LIVE_PRICE_FILES (rounds.py), written by
+10_download_live.py: data/raw/prices_live.csv (Live 1) and data/raw/prices_live_2026-11-27.csv (Live 2).
+A live round is skipped until its file exists.
+Env overrides for dry runs: RATINGS_DIR, OUTCOMES_DIR, SCORE_PRICES, SCORE_LIVE_DIR, SCORES_OUT.
 """
 
 import json
