@@ -21,10 +21,12 @@ Sheets
 Covers every round with a saved outcome file in data/derived/outcomes/ (i.e. every round 09 has scored).
 Market caps are not in it: no file in the pipeline holds them (plan.md: "Market-cap source and date: none"),
 and 09 does not use them. Reads only; writes only OUT (refused if it exists).
+Env override: OUTCOMES_DIR (read outcome files from another folder, as 09 does; default data/derived/outcomes).
 """
 
 import importlib.util
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -38,7 +40,7 @@ from energy_agent.rounds import BUDGET, LIVE_DATES, LIVE_PRICE_FILES, NAMED_ARM,
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "results" / (sys.argv[1] if len(sys.argv) > 1 else "verification.xlsx")
-OUTCOMES = ROOT / "data" / "derived" / "outcomes"
+OUTCOMES = Path(os.environ.get("OUTCOMES_DIR", ROOT / "data" / "derived" / "outcomes"))  # same override as 09
 spec = importlib.util.spec_from_file_location("score09", ROOT / "src" / "09_score_allocations.py")
 s09 = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(s09)
