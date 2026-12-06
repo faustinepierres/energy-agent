@@ -36,9 +36,10 @@ independent observations.
 
 ## 2. Allocation rounds
 
-Source: `results/allocation_scores.md`, made by `src/09_score_allocations.py`. Hand-checked for the 8 historical
-rounds and both Live 1 arms in `results/verification.xlsx` (`src/12_verification_workbook.py`). **Live 2 is not in
-the workbook** (it was built before the Live 2 prices existed), so the Live 2 numbers have not been hand-checked.
+Source: `results/allocation_scores.md`, made by `src/09_score_allocations.py`. Every scored round, both Live 2 arms
+included, is hand-checked in `results/verification_with_live2.xlsx` (`src/12_verification_workbook.py`): Excel
+formulas recompute each return and score from the raw price rows and reply files, and 609 of 609 compared numbers
+match 09's output to within 1e-8. The earlier `results/verification.xlsx` (without Live 2) is kept unchanged.
 
 Selection skill = invested-weighted return minus the equal-weighted mean of the 41 stocks. Total = the whole
 $100,000 with cash at 0%, minus the same mean. The skill column has no "n/a" entries, so no sub-agent went all-cash
@@ -160,7 +161,8 @@ plan.md "Excluded round").
   market-cap ranking was not done before the ratings were made. Only the listing-date condition (trading on or before
   2024-07-01) was checked, by `src/01_download.py`. The universe may therefore differ from "the largest companies in
   each group", and the results apply to this list only.
-- **Still open:** Live 2 has no hand check in `results/verification.xlsx`.
+- **Hand check:** `results/verification_with_live2.xlsx` covers all 12 scored rounds and arms (609 of 609 numbers
+  match).
 
 ## 5. Interpretation (what I think, and how sure I am)
 
@@ -182,7 +184,6 @@ plan.md "Excluded round").
 1. Add a style benchmark to the allocation score: compare each persona with a fixed rule (for example, R3-style low-
    or high-volatility weights) built from the same snapshot, the way the recall check does with R1–R3. This would
    show whether risk-averse's skill is more than a volatility tilt.
-2. Add Live 2 to `results/verification.xlsx` so every scored round is hand-checked.
-3. Run more post-cutoff rounds (November 2026 onward, as monthly rounds) to get past 4 observations per period.
-4. Check the 41 tickers against a dated market-cap ranking per group. The ratings already made would not change;
+2. Run more post-cutoff rounds (November 2026 onward, as monthly rounds) to get past 4 observations per period.
+3. Check the 41 tickers against a dated market-cap ranking per group. The ratings already made would not change;
    this would only show how far the list is from the stated rule.
