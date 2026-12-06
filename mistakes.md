@@ -68,3 +68,23 @@ unit and for the assumption to be logged.
 **Rule added to AGENTS.md (Working habits).** Before using a chance baseline or a test, state what it assumes is
 independent. When answers can move together (same group, same rule, same round), use the round as the unit, and
 label any answer-level p-value as overstated.
+
+## 2026-12-06 — Stock list used for every rating round without the planned market-cap check
+
+**What went wrong.** plan.md's stock-list rule is "largest US-listed companies by market cap in each group, trading
+on or before 2024-07-01". The 41 tickers were a candidate list that Claude wrote from memory on 2026-11-20. The planned
+check of each group's ranking against a market-cap source (companiesmarketcap.com) was never done, and plan.md kept
+the placeholder "Market-cap source and date: TO BE FILLED IN BY ME" from the setup commit (66de46a) through every
+rating round (historical, Live 1, Live 2) and every score. Only the listing-date condition was checked:
+`src/01_download.py` flags a ticker as LATE_START if its prices begin after 2024-07-01. Effects:
+- the universe may not match the rule, so every benchmark ($\bar r_U$) and score applies to this list only;
+- a list written from memory in November 2026 may lean toward names that became large or well known by mid-2026,
+  which overlaps the 2025 rounds. I am not sure whether or how much this affects the before/after comparison;
+- the ratings cannot be redone on a corrected list without new calls, so the saved files stay as they are.
+
+**How it was found.** The analysis report (analysis_report.md, 2026-12-05) listed the market-cap field as still open.
+The user then recorded in plan.md (7b17cdb) that there is no source and that the list was never verified.
+
+**Rule added to AGENTS.md (Working habits).** Every input check that plan.md describes (stock list, data sources) is
+done, and its result written in plan.md, before the first rating call. No placeholder ("TO BE FILLED IN") may remain
+in plan.md when a model call is made.

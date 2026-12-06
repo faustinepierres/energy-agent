@@ -212,7 +212,7 @@ of every headline number and per-period mean.
 ## Stock list
 
 Rule: largest US-listed companies by market cap in each group, trading on or before 2024-07-01.
-Market-cap source and date: TO BE FILLED IN BY ME.
+Market-cap source and date: none. The 41 tickers are a candidate list written from memory by Claude on 2026-11-20. The planned check of each group's market-cap ranking (companiesmarketcap.com) was not done before the ratings were made, so the list was not verified against the rule above. Only the listing-date condition was checked, by 01_download.py, which flags any ticker whose prices start after 2024-07-01.
 
 Utilities and power producers: NEE, SO, DUK, VST, NRG, AEP
 Nuclear and fuel: CEG, CCJ, BWXT, LEU, SMR, OKLO
