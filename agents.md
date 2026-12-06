@@ -33,3 +33,4 @@
 - When I point out a mistake, add it to mistakes.md: what went wrong, how I found it, and the rule added here.
 - Before the first real run of a check, test it on real tool output, not only on fakes. If a check is changed after it has run on real data, log the change in mistakes.md and keep the original saved files.
 - Before using a chance baseline or a test, state what it assumes is independent. When answers can move together (same group, same rule, same round), use the round as the unit, and label any answer-level p-value as overstated.
+- Every input check that plan.md describes (stock list, data sources) is done, and its result written in plan.md, before the first rating call. No placeholder ("TO BE FILLED IN") may remain in plan.md when a model call is made.

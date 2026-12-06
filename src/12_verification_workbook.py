@@ -1,7 +1,11 @@
-"""12_verification_workbook.py — results/verification.xlsx, a hand-check of 09_score_allocations.py.
+"""12_verification_workbook.py — a hand-check workbook of 09_score_allocations.py.
 
-Run:  uv run --with openpyxl python src/12_verification_workbook.py
+Run:  uv run --with openpyxl python src/12_verification_workbook.py [OUT]
 (openpyxl is loaded for this run only; pyproject.toml and uv.lock are not changed.)
+OUT defaults to results/verification.xlsx. Saved workbooks are never overwritten, so a later run with more scored
+rounds writes a new file:
+  results/verification.xlsx             (2026-12-01) 8 historical rounds and both Live 1 arms
+  results/verification_with_live2.xlsx  (2026-12-06) the same plus both Live 2 arms
 
 Sheets
   inputs         raw rows the scoring used, copied from data/raw (entry-date open, exit-date close) with the
@@ -14,14 +18,15 @@ Sheets
   diff           calc minus python_output for each number, plus an |diff| < 1e-8 flag.
   notes          one line per formula: what it does and the 09 line it matches.
 
-Covers every round 09 has scored: 8 historical rounds and both Live 1 arms. Live 2 is not in it: its
-price file (data/raw/prices_live_2026-11-27.csv) does not exist until after the 2026-12-04 close.
-Market caps are not in it: no file in the pipeline holds them (plan.md "Market-cap source" is unfilled),
-and 09 does not use them. Reads only; writes only results/verification.xlsx (refused if it exists).
+Covers every round with a saved outcome file in data/derived/outcomes/ (i.e. every round 09 has scored).
+Market caps are not in it: no file in the pipeline holds them (plan.md: "Market-cap source and date: none"),
+and 09 does not use them. Reads only; writes only OUT (refused if it exists).
+Env override: OUTCOMES_DIR (read outcome files from another folder, as 09 does; default data/derived/outcomes).
 """
 
 import importlib.util
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -34,8 +39,8 @@ from openpyxl.utils import get_column_letter
 from energy_agent.rounds import BUDGET, LIVE_DATES, LIVE_PRICE_FILES, NAMED_ARM, PERSONAS, ROUNDS, ratings_dir
 
 ROOT = Path(__file__).resolve().parent.parent
-OUT = ROOT / "results" / "verification.xlsx"
-OUTCOMES = ROOT / "data" / "derived" / "outcomes"
+OUT = ROOT / "results" / (sys.argv[1] if len(sys.argv) > 1 else "verification.xlsx")
+OUTCOMES = Path(os.environ.get("OUTCOMES_DIR", ROOT / "data" / "derived" / "outcomes"))  # same override as 09
 spec = importlib.util.spec_from_file_location("score09", ROOT / "src" / "09_score_allocations.py")
 s09 = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(s09)
@@ -168,8 +173,9 @@ def main() -> None:
     a0, a1, c0, c1 = 5, arow - 1, 5, crow - 1
     AL = lambda col: f"inputs!${col}${a0}:${col}${a1}"  # noqa: E731  S round, T persona, U ticker, V usd
     CA = lambda col: f"inputs!${col}${c0}:${col}${c1}"  # noqa: E731  Y round, Z persona, AA cash
-    put(wi, 2, 1, "Not included: market caps (no file in the pipeline holds them; 09 does not use them) and "
-                  "data/raw/prices_live_2026-11-27.csv (Live 2; not downloaded until after the 2026-12-04 close).",
+    missing = [r for r in [d for d in ROUNDS] + [f"{d}_{NAMED_ARM}" for d in LIVE_DATES] if r not in rids]
+    put(wi, 2, 1, "Not included: market caps (no file in the pipeline holds them; 09 does not use them)"
+                  + (f"; rounds with no outcome file yet: {', '.join(missing)}." if missing else "."),
         Font(name="Arial", size=10, italic=True))
     print(f"inputs: {len(rids)} rounds, {p1 - p0 + 1} raw price rows, {a1 - a0 + 1} allocation rows, "
           f"{c1 - c0 + 1} cash rows")
@@ -369,7 +375,7 @@ def main() -> None:
     first = r0
     n = [
         ("calc", "C price_file", wc.cell(first, 3).value, "Which raw price file this round uses (prices.csv for "
-         "historical rounds, prices_live.csv for Live 1).", "main(): live[d] if d in LIVE_DATES else hist, line 146"),
+         "historical rounds, prices_live.csv for Live 1, prices_live_2026-11-27.csv for Live 2).", "main(): live[d] if d in LIVE_DATES else hist, line 146"),
         ("calc", "D entry_date, E exit_date", wc.cell(first, 4).value, "Entry and exit dates of the round, from the "
          "round table.", "load_round(): _, entry, exit_ = ROUNDS[...], line 73"),
         ("calc", "F entry_open", wc.cell(first, 6).value, "The stock's adjusted open on the entry date, looked up in "
