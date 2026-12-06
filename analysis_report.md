@@ -155,8 +155,12 @@ plan.md "Excluded round").
 - **Mistakes logged** (mistakes.md): the commodity lag of 5 trading days is our own choice; the added-context check
   had to be fixed to handle session ids; recall truth for two rounds was computed by accident during a dry run (no
   model saw it); the 50% recall baseline assumed answers were independent, which they are not.
-- **Still open:** plan.md's market-cap source for the stock list is "TO BE FILLED IN BY ME", and Live 2 has no hand
-  check in `results/verification.xlsx`.
+- **Stock list not verified against its rule:** plan.md now records that there is no market-cap source. The 41
+  tickers are a candidate list Claude wrote from memory on 2026-11-20, and the planned check of each group's
+  market-cap ranking was not done before the ratings were made. Only the listing-date condition (trading on or before
+  2024-07-01) was checked, by `src/01_download.py`. The universe may therefore differ from "the largest companies in
+  each group", and the results apply to this list only.
+- **Still open:** Live 2 has no hand check in `results/verification.xlsx`.
 
 ## 5. Interpretation (what I think, and how sure I am)
 
@@ -180,4 +184,5 @@ plan.md "Excluded round").
    show whether risk-averse's skill is more than a volatility tilt.
 2. Add Live 2 to `results/verification.xlsx` so every scored round is hand-checked.
 3. Run more post-cutoff rounds (November 2026 onward, as monthly rounds) to get past 4 observations per period.
-4. Fill in the market-cap source and date for the stock list in plan.md.
+4. Check the 41 tickers against a dated market-cap ranking per group. The ratings already made would not change;
+   this would only show how far the list is from the stated rule.
